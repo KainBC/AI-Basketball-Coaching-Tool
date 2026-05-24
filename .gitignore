@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.mp4
+*.avi
+*.mov
+*.egg-info/
+dist/
+build/
+.env
