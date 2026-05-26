@@ -3,7 +3,6 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import dataclasses
 import pytest
 from Backend.src.detection import PlayerDetection
 from Backend.src.tracking import PlayerTracker, TrackedDetection
