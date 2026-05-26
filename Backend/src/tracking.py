@@ -61,5 +61,5 @@ class PlayerTracker:
                 tracker_id=int(tracked.tracker_id[i]),
             )
             for i in range(len(tracked))
-            if tracked.tracker_id[i] != -1
+            if tracked.tracker_id is not None and tracked.tracker_id[i] != -1
         ]
