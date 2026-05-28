@@ -112,3 +112,7 @@ def test_bbox_values_preserved():
     assert abs(td.y1 - 20.0) < 1.0
     assert abs(td.x2 - 50.0) < 1.0
     assert abs(td.y2 - 80.0) < 1.0
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
