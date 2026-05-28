@@ -3,6 +3,7 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import dataclasses
 import pytest
 from Backend.src.detection import PlayerDetection
 from Backend.src.tracking import PlayerTracker, TrackedDetection
@@ -23,7 +24,7 @@ BOXES = [
 
 def test_tracked_detection_is_frozen():
     td = TrackedDetection(x1=1.0, y1=2.0, x2=3.0, y2=4.0, confidence=0.9, tracker_id=1)
-    with pytest.raises(Exception):
+    with pytest.raises(dataclasses.FrozenInstanceError):
         td.tracker_id = 99
 
 
@@ -43,7 +44,8 @@ def test_empty_input_returns_empty():
 
 
 def test_first_frame_all_unconfirmed():
-    # minimum_consecutive_frames=1: tracks are still -1 on frame 1
+    # BYTETrack requires at least one prior frame for motion estimation,
+    # so frame 1 always returns no confirmed tracks.
     tracker = PlayerTracker(
         frame_rate=30.0,
         minimum_consecutive_frames=1,
@@ -81,6 +83,18 @@ def test_tracker_id_stable_across_frames():
     ids2 = {d.tracker_id for d in result2}
     ids3 = {d.tracker_id for d in result3}
     assert ids2 == ids3
+
+
+def test_production_defaults_confirm_on_frame_two():
+    # Default PlayerTracker() passes minimum_consecutive_frames=2 to ByteTrackTracker.
+    # Despite the value, ByteTrackTracker confirms tracks on frame 2 for values 1 or 2;
+    # frame 1 is always unconfirmed (no prior frame for motion estimation).
+    tracker = PlayerTracker(frame_rate=30.0, track_activation_threshold=0.1)
+    dets = _dets(BOXES)
+    assert tracker.update(dets) == []   # frame 1: always unconfirmed
+    result = tracker.update(dets)       # frame 2: confirmed
+    assert len(result) == 2
+    assert all(d.tracker_id >= 0 for d in result)
 
 
 def test_bbox_values_preserved():
