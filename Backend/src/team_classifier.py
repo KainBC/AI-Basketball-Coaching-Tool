@@ -11,6 +11,7 @@ class TeamClassifier:
     def __init__(self) -> None:
         self._colours: dict[int, np.ndarray] = {}
         self._teams: dict[int, int] = {}
+        self._fitted: bool = False
 
     def observe(
         self,
@@ -59,3 +60,4 @@ class TeamClassifier:
         km.fit(colours)
         for i, label in zip(ids, km.labels_):
             self._teams[i] = int(label)
+        self._fitted = True
