@@ -41,78 +41,140 @@ class HomographyEstimator:
         pts = pixel_points.reshape(-1, 1, 2).astype(np.float32)
         return cv2.perspectiveTransform(pts, self._H).reshape(-1, 2)
 
+    def debug_frame(self, frame: np.ndarray) -> np.ndarray:
+        """Return a copy of frame with detected lines and corners drawn for diagnostics."""
+        out = frame.copy()
+        h, w = frame.shape[:2]
+
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (0, 0, 180), (180, 60, 255))
+        k = np.ones((3, 3), np.uint8)
+        mask = cv2.dilate(mask, k)
+        mask = cv2.erode(mask, k)
+
+        lines = cv2.HoughLines(mask, rho=1, theta=np.pi / 180, threshold=80)
+        if lines is not None:
+            for line in lines:
+                rho, theta = line[0]
+                a, b = np.cos(theta), np.sin(theta)
+                x0, y0 = a * rho, b * rho
+                ext = max(w, h) * 2
+                pt1 = (int(x0 + ext * (-b)), int(y0 + ext * a))
+                pt2 = (int(x0 - ext * (-b)), int(y0 - ext * a))
+                cv2.line(out, pt1, pt2, (0, 255, 255), 1)
+
+        corners = _detect_court_corners(frame)
+        if corners is not None:
+            for pt in corners:
+                cv2.circle(out, (int(pt[0]), int(pt[1])), 10, (0, 0, 255), -1)
+            for i, j in [(0, 1), (1, 3), (3, 2), (2, 0)]:
+                cv2.line(out, tuple(corners[i].astype(int)),
+                         tuple(corners[j].astype(int)), (0, 255, 0), 2)
+
+        cv2.putText(out, f"H_age={self._H_age}", (10, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
+        return out
+
     @property
     def has_homography(self) -> bool:
         return self._H is not None
+
+    @property
+    def H_age(self) -> int:
+        return self._H_age
 
 
 def _detect_court_corners(frame: np.ndarray) -> np.ndarray | None:
     """Return (4,2) array of court boundary corners in (TL,TR,BL,BR) pixel order."""
     h, w = frame.shape[:2]
-    min_line_len = int(min(h, w) * 0.08)
 
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     mask = cv2.inRange(hsv, (0, 0, 180), (180, 60, 255))
-
     k = np.ones((3, 3), np.uint8)
     mask = cv2.dilate(mask, k)
     mask = cv2.erode(mask, k)
 
-    lines = cv2.HoughLinesP(
-        mask,
-        rho=1,
-        theta=np.pi / 180,
-        threshold=50,
-        minLineLength=min_line_len,
-        maxLineGap=20,
-    )
-    if lines is None or len(lines) < 2:
+    # Standard Hough gives full infinite lines — more reliable than HoughLinesP
+    # for boundary lines that may only be partially visible in a panning shot.
+    lines = cv2.HoughLines(mask, rho=1, theta=np.pi / 180, threshold=80)
+    if lines is None or len(lines) < 4:
         return None
 
-    lines = lines.reshape(-1, 4)
-    dx = (lines[:, 2] - lines[:, 0]).astype(float)
-    dy = (lines[:, 3] - lines[:, 1]).astype(float)
-    angles = np.arctan2(np.abs(dy), np.abs(dx))  # acute angle from horizontal [0, π/2]
+    rhos   = lines[:, 0, 0].astype(float)
+    thetas = lines[:, 0, 1].astype(float)
 
-    thresh = np.deg2rad(20)
-    h_lines = lines[angles < thresh]
-    v_lines = lines[angles > np.pi / 2 - thresh]
+    # Classify: theta is the normal angle.
+    # theta ≈ π/2  → horizontal line (sideline)
+    # theta ≈ 0 or π → vertical line (baseline)
+    ang_thr = np.deg2rad(25)
+    is_h = np.abs(thetas - np.pi / 2) < ang_thr
+    is_v = (thetas < ang_thr) | (thetas > np.pi - ang_thr)
 
-    if len(h_lines) < 2 or len(v_lines) < 2:
+    if is_h.sum() < 2 or is_v.sum() < 2:
         return None
 
-    # Use only the outermost lines in each family — these are the court boundaries.
-    # Interior lines (paint, free throw, mid-court) lie between the boundaries and
-    # will never be the extremal line in their respective family.
-    h_avg_y = (h_lines[:, 1] + h_lines[:, 3]) / 2.0
-    v_avg_x = (v_lines[:, 0] + v_lines[:, 2]) / 2.0
+    h_rhos, h_thetas = rhos[is_h], thetas[is_h]
+    v_rhos, v_thetas = rhos[is_v], thetas[is_v]
 
-    top_line    = h_lines[np.argmin(h_avg_y)]   # far sideline
-    bottom_line = h_lines[np.argmax(h_avg_y)]   # near sideline
-    left_line   = v_lines[np.argmin(v_avg_x)]   # left baseline
-    right_line  = v_lines[np.argmax(v_avg_x)]   # right baseline
+    # For each line, evaluate its position at the image centre to sort reliably.
+    # H-line: y at x = w/2  →  (rho - (w/2)*cos(t)) / sin(t)
+    # V-line: x at y = h/2  →  (rho - (h/2)*sin(t)) / cos(t)
+    h_ys = (h_rhos - (w / 2) * np.cos(h_thetas)) / np.sin(h_thetas)
+    v_cos = np.cos(v_thetas)
+    safe = np.abs(v_cos) > 1e-6
+    if safe.sum() < 2:
+        return None
+    v_xs = np.where(safe, (v_rhos - (h / 2) * np.sin(v_thetas)) / np.where(safe, v_cos, 1.0), 0.0)
 
-    # Intersect pairs → 4 boundary corners (allowed to be off-screen)
-    tl = _intersect(top_line, left_line)
-    tr = _intersect(top_line, right_line)
-    bl = _intersect(bottom_line, left_line)
-    br = _intersect(bottom_line, right_line)
+    top_i   = np.argmin(h_ys);  bot_i   = np.argmax(h_ys)
+    left_i  = np.argmin(v_xs);  right_i = np.argmax(v_xs)
+
+    top_l   = (h_rhos[top_i],   h_thetas[top_i])
+    bot_l   = (h_rhos[bot_i],   h_thetas[bot_i])
+    left_l  = (v_rhos[left_i],  v_thetas[left_i])
+    right_l = (v_rhos[right_i], v_thetas[right_i])
+
+    tl = _rt_intersect(*top_l,  *left_l)
+    tr = _rt_intersect(*top_l,  *right_l)
+    bl = _rt_intersect(*bot_l,  *left_l)
+    br = _rt_intersect(*bot_l,  *right_l)
 
     if any(c is None for c in (tl, tr, bl, br)):
         return None
 
-    return np.array([tl, tr, bl, br], dtype=np.float32)
+    corners = np.array([tl, tr, bl, br], dtype=np.float32)
+
+    # Sanity check: quad must cover at least 15% of frame area
+    area = _quad_area(corners)
+    if area < 0.15 * h * w:
+        return None
+
+    return corners
 
 
-def _intersect(l1, l2):
-    x1, y1, x2, y2 = l1
-    x3, y3, x4, y4 = l2
-    denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+def _rt_intersect(rho1, theta1, rho2, theta2):
+    """Intersect two lines in (rho, theta) Hough parameterization."""
+    ct1, st1 = np.cos(theta1), np.sin(theta1)
+    ct2, st2 = np.cos(theta2), np.sin(theta2)
+    denom = ct1 * st2 - ct2 * st1
     if abs(denom) < 1e-6:
         return None
-    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom
-    return x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+    x = (rho1 * st2 - rho2 * st1) / denom
+    y = (rho2 * ct1 - rho1 * ct2) / denom
+    return (x, y)
 
+
+def _quad_area(corners: np.ndarray) -> float:
+    """Shoelace formula for a quadrilateral given in (TL, TR, BL, BR) order."""
+    # Reorder to winding: TL → TR → BR → BL
+    pts = corners[[0, 1, 3, 2]]
+    n = len(pts)
+    area = 0.0
+    for i in range(n):
+        j = (i + 1) % n
+        area += pts[i, 0] * pts[j, 1]
+        area -= pts[j, 0] * pts[i, 1]
+    return abs(area) / 2.0
 
 
 def _valid(H, mask) -> bool:

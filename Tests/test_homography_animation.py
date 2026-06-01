@@ -23,8 +23,9 @@ from Backend.src.tracking import PlayerTracker
 from Backend.src.team_classifier import TeamClassifier
 from Backend.src.homography import HomographyEstimator, COURT_WIDTH_FT, COURT_LENGTH_FT
 
-INPUT_PATH  = "Tests/Test Videos/hudltest.mov"
-OUTPUT_PATH = "Tests/Test Outputs/homography_animation.mp4"
+INPUT_PATH   = "Tests/Test Videos/hudltest.mov"
+OUTPUT_PATH  = "Tests/Test Outputs/homography_animation.mp4"
+DEBUG_PATH   = "Tests/Test Outputs/homography_debug_frame.jpg"  # first frame diagnostic
 
 # Court canvas at 8 px/ft with 20 px padding
 COURT_SCALE = 8
@@ -89,15 +90,21 @@ def _make_blank_court() -> np.ndarray:
 _BLANK_COURT = _make_blank_court()
 
 
-def draw_court_frame(world_positions: list[tuple[float, float, int | None]]) -> np.ndarray:
+def draw_court_frame(world_positions: list[tuple[float, float, int | None]],
+                     h_age: int = 0) -> np.ndarray:
     """world_positions: list of (x_ft, y_ft, team_id_or_None)."""
     canvas = _BLANK_COURT.copy()
     for x_ft, y_ft, team in world_positions:
-        if not (0 <= x_ft <= COURT_WIDTH_FT and 0 <= y_ft <= COURT_LENGTH_FT):
-            continue
+        # Clamp to court bounds so out-of-range positions still appear at edges
+        x_ft = max(0.0, min(float(x_ft), COURT_WIDTH_FT))
+        y_ft = max(0.0, min(float(y_ft), COURT_LENGTH_FT))
         color = TEAM_BGR.get(team, UNKNOWN_BGR) if team is not None else UNKNOWN_BGR
         cv2.circle(canvas, _px(x_ft, y_ft), 7, color, -1)
         cv2.circle(canvas, _px(x_ft, y_ft), 7, (0, 0, 0), 1)
+    # Show how many frames since last successful H detection
+    age_txt = f"H_age={h_age}" if h_age > 0 else "H: live"
+    cv2.putText(canvas, age_txt, (COURT_PAD, COURT_H_PX - COURT_PAD),
+                FONT, 0.55, (255, 255, 255), 1)
     return canvas
 
 
@@ -146,8 +153,10 @@ def main() -> None:
 
     print(f"Input:  {INPUT_PATH}  ({frame_w}x{frame_h} @ {fps:.1f}fps, {total} frames)")
     print(f"Output: {OUTPUT_PATH}  ({out_w}x{frame_h})")
+    print(f"Debug:  {DEBUG_PATH}  (first frame line detection)")
     print()
 
+    debug_saved = False
     h_frames  = 0
     frame_idx = 0
 
@@ -165,7 +174,13 @@ def main() -> None:
             if team is not None:
                 team_of[td.tracker_id] = team
 
-        estimator.update(frame)
+        updated = estimator.update(frame)
+
+        # Save a diagnostic frame on the first frame to show what Hough sees
+        if not debug_saved:
+            debug_img = estimator.debug_frame(frame)
+            cv2.imwrite(DEBUG_PATH, debug_img)
+            debug_saved = True
 
         # Project foot points to court coordinates
         world_pts: list[tuple[float, float, int | None]] = []
@@ -176,21 +191,16 @@ def main() -> None:
             )
             world = estimator.transform(feet)
             if world is not None:
-                h_frames += 1
+                if updated:
+                    h_frames += 1
                 for td, (wx, wy) in zip(tracked, world):
                     world_pts.append((float(wx), float(wy), team_of.get(td.tracker_id)))
 
         # Build output frame
         cam_panel   = annotate_camera(frame, tracked, team_of)
-        court_panel = draw_court_frame(world_pts)
+        court_panel = draw_court_frame(world_pts, estimator.H_age)
         court_panel = cv2.resize(court_panel, (panel_w, panel_h),
                                  interpolation=cv2.INTER_LINEAR)
-
-        # H-status label on court panel
-        h_status = "H: OK" if estimator.has_homography else "H: --"
-        cv2.putText(court_panel, h_status, (10, 30), FONT, 0.8,
-                    (255, 255, 255) if estimator.has_homography else (80, 80, 220),
-                    2)
 
         combined = np.hstack([cam_panel, court_panel])
         writer.write(combined)
@@ -198,11 +208,11 @@ def main() -> None:
         frame_idx += 1
         print(
             f"\r  frame {frame_idx}/{total}  tracked={len(tracked)}  "
-            f"H={'OK' if estimator.has_homography else '--'}",
+            f"H={'OK' if updated else '--'}  age={estimator.H_age}",
             end="", flush=True,
         )
 
-    print(f"\nDone.  H on {h_frames}/{frame_idx} frames.  Written to {OUTPUT_PATH}")
+    print(f"\nDone.  H updated on {h_frames}/{frame_idx} frames.  Written to {OUTPUT_PATH}")
     cap.release()
     writer.release()
 
