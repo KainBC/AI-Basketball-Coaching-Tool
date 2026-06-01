@@ -21,12 +21,7 @@ class HomographyEstimator:
         self._H_age: int = 0
 
     def update(self, frame: np.ndarray) -> bool:
-        intersections = _detect_intersections(frame)
-        if intersections is None:
-            self._H_age += 1
-            return False
-
-        corners = _quad_corners(intersections)
+        corners = _detect_court_corners(frame)
         if corners is None:
             self._H_age += 1
             return False
@@ -51,7 +46,8 @@ class HomographyEstimator:
         return self._H is not None
 
 
-def _detect_intersections(frame: np.ndarray) -> np.ndarray | None:
+def _detect_court_corners(frame: np.ndarray) -> np.ndarray | None:
+    """Return (4,2) array of court boundary corners in (TL,TR,BL,BR) pixel order."""
     h, w = frame.shape[:2]
     min_line_len = int(min(h, w) * 0.08)
 
@@ -82,22 +78,30 @@ def _detect_intersections(frame: np.ndarray) -> np.ndarray | None:
     h_lines = lines[angles < thresh]
     v_lines = lines[angles > np.pi / 2 - thresh]
 
-    if len(h_lines) == 0 or len(v_lines) == 0:
+    if len(h_lines) < 2 or len(v_lines) < 2:
         return None
 
-    pts = []
-    for hl in h_lines:
-        for vl in v_lines:
-            pt = _intersect(hl, vl)
-            if pt is not None:
-                x, y = pt
-                if 0 <= x < w and 0 <= y < h:
-                    pts.append([x, y])
+    # Use only the outermost lines in each family — these are the court boundaries.
+    # Interior lines (paint, free throw, mid-court) lie between the boundaries and
+    # will never be the extremal line in their respective family.
+    h_avg_y = (h_lines[:, 1] + h_lines[:, 3]) / 2.0
+    v_avg_x = (v_lines[:, 0] + v_lines[:, 2]) / 2.0
 
-    if len(pts) < 4:
+    top_line    = h_lines[np.argmin(h_avg_y)]   # far sideline
+    bottom_line = h_lines[np.argmax(h_avg_y)]   # near sideline
+    left_line   = v_lines[np.argmin(v_avg_x)]   # left baseline
+    right_line  = v_lines[np.argmax(v_avg_x)]   # right baseline
+
+    # Intersect pairs → 4 boundary corners (allowed to be off-screen)
+    tl = _intersect(top_line, left_line)
+    tr = _intersect(top_line, right_line)
+    bl = _intersect(bottom_line, left_line)
+    br = _intersect(bottom_line, right_line)
+
+    if any(c is None for c in (tl, tr, bl, br)):
         return None
 
-    return np.array(pts, dtype=np.float32)
+    return np.array([tl, tr, bl, br], dtype=np.float32)
 
 
 def _intersect(l1, l2):
@@ -109,22 +113,6 @@ def _intersect(l1, l2):
     t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom
     return x1 + t * (x2 - x1), y1 + t * (y2 - y1)
 
-
-def _quad_corners(pts: np.ndarray) -> np.ndarray | None:
-    hull_idx = cv2.convexHull(pts, returnPoints=False)
-    if hull_idx is None or len(hull_idx) < 4:
-        return None
-    hull = pts[hull_idx.reshape(-1)]
-
-    s = hull.sum(axis=1)       # x + y
-    d = hull[:, 1] - hull[:, 0]  # y - x
-
-    tl = hull[np.argmin(s)]
-    br = hull[np.argmax(s)]
-    tr = hull[np.argmin(d)]   # min(y - x)  →  largest x relative to y
-    bl = hull[np.argmax(d)]   # max(y - x)  →  largest y relative to x
-
-    return np.array([tl, tr, bl, br], dtype=np.float32)
 
 
 def _valid(H, mask) -> bool:

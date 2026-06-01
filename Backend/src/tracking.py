@@ -25,7 +25,7 @@ class PlayerTracker:
         frame_rate: float = 30.0,
         track_activation_threshold: float = 0.25,
         high_conf_det_threshold: float = 0.5,
-        lost_track_buffer: int = 30,
+        lost_track_buffer: int = 90,
         minimum_consecutive_frames: int = 2,
         minimum_iou_threshold: float = 0.1,
     ):

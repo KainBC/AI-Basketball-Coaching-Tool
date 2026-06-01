@@ -7,11 +7,15 @@ from sklearn.cluster import KMeans
 from Backend.src.tracking import TrackedDetection
 
 
+_OBSERVATIONS_NEEDED = 3  # crops to average before locking in a colour
+
+
 class TeamClassifier:
     def __init__(self) -> None:
         self._colours: dict[int, np.ndarray] = {}
         self._teams: dict[int, int] = {}
         self._fitted: bool = False
+        self._pending: dict[int, list[np.ndarray]] = {}
 
     def observe(
         self,
@@ -44,9 +48,12 @@ class TeamClassifier:
 
         km = KMeans(n_clusters=1, n_init=1, random_state=0)
         km.fit(pixels)
-        self._colours[tracker_id] = km.cluster_centers_[0]
+        colour = km.cluster_centers_[0]
 
-        self._refit()
+        self._pending.setdefault(tracker_id, []).append(colour)
+        if len(self._pending[tracker_id]) >= _OBSERVATIONS_NEEDED:
+            self._colours[tracker_id] = np.mean(self._pending.pop(tracker_id), axis=0)
+            self._refit()
 
     def get_team(self, tracker_id: int) -> int | None:
         return self._teams.get(tracker_id)
