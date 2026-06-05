@@ -16,6 +16,7 @@ class TeamClassifier:
         self._teams: dict[int, int] = {}
         self._fitted: bool = False
         self._pending: dict[int, list[np.ndarray]] = {}
+        self._centroids: np.ndarray | None = None  # fixed after first KMeans fit
 
     def observe(
         self,
@@ -61,10 +62,28 @@ class TeamClassifier:
     def _refit(self) -> None:
         if len(self._colours) < 2:
             return
+
         ids = list(self._colours.keys())
         colours = np.array([self._colours[i] for i in ids])
         km = KMeans(n_clusters=2, n_init=10, random_state=0)
         km.fit(colours)
-        for i, label in zip(ids, km.labels_):
+
+        labels = km.labels_.copy()
+        centroids = km.cluster_centers_.copy()
+
+        if self._centroids is not None:
+            # Align new cluster labels to previous centroids so team 0/1 never
+            # flip as new players are added. If centroid[0] from this fit is
+            # closer to the OLD centroid[1], swap all labels.
+            d_straight = (np.linalg.norm(centroids[0] - self._centroids[0]) +
+                          np.linalg.norm(centroids[1] - self._centroids[1]))
+            d_swapped  = (np.linalg.norm(centroids[0] - self._centroids[1]) +
+                          np.linalg.norm(centroids[1] - self._centroids[0]))
+            if d_swapped < d_straight:
+                labels = 1 - labels
+                centroids = centroids[[1, 0]]
+
+        for i, label in zip(ids, labels):
             self._teams[i] = int(label)
+        self._centroids = centroids
         self._fitted = True

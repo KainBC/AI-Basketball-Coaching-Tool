@@ -1,6 +1,27 @@
+# Video files
 *.avi
 *.mov
+*.mp4
+
+# Python build artifacts
 *.egg-info/
 dist/
 build/
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+.venv/
+
+# Environment / secrets
 .env
+
+# OS
+.DS_Store
+
+# Superpowers runtime state
+.superpowers/
+
+# Test outputs (generated files)
+Tests/Test Outputs/
