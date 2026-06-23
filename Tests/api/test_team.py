@@ -93,3 +93,16 @@ def test_update_team_duplicate_slug_returns_409(client, db, team_with_admin):
     # Try to steal the slug
     resp = client.patch("/team", json={"slug": "other-slug"})
     assert resp.status_code == 409
+
+
+def test_update_member_role_invalid_role_returns_422(client, db, team_with_admin):
+    coach = TeamMember(
+        team_id=team_with_admin.id,
+        user_id="user_invalid_role",
+        role=TeamRole.coach,
+        accepted_at=datetime.now(timezone.utc),
+    )
+    db.add(coach)
+    db.commit()
+    resp = client.patch("/team/members/user_invalid_role", json={"role": "superuser"})
+    assert resp.status_code == 422

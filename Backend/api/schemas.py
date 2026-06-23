@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Literal
 from pydantic import BaseModel, field_validator
 
 
@@ -26,7 +26,7 @@ class TeamMemberOut(BaseModel):
     model_config = {"from_attributes": True}
 
 class MemberRoleUpdate(BaseModel):
-    role: str
+    role: Literal["admin", "coach", "player"]
 
 class TeamUpdate(BaseModel):
     name: Optional[str] = None
