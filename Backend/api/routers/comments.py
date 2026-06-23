@@ -100,6 +100,12 @@ def toggle_reaction(
             status_code=403,
             detail={"error": "Comment not found", "code": "COMMENT_NOT_FOUND"},
         )
+    game = db.query(Game).filter(Game.id == comment.game_id).first()
+    if game is None or game.team_id != member.team_id:
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "Comment not found", "code": "COMMENT_NOT_FOUND"},
+        )
     existing = (
         db.query(Reaction)
         .filter(
