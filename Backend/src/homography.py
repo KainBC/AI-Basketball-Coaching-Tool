@@ -20,6 +20,11 @@ _WORLD_CORNERS = np.array([
 _FLOOR_LO = np.array([15,  30, 140], dtype=np.uint8)
 _FLOOR_HI = np.array([55, 120, 255], dtype=np.uint8)
 
+# HSV range for white court line markings (baselines, sidelines, arc, etc.).
+# White paint: near-zero saturation, high value — distinct from the warm floor.
+_LINE_LO = np.array([0,   0, 190], dtype=np.uint8)
+_LINE_HI = np.array([180, 50, 255], dtype=np.uint8)
+
 
 class HomographyEstimator:
     def __init__(self) -> None:
@@ -67,6 +72,20 @@ class HomographyEstimator:
                                        cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(out, contours, -1, (0, 255, 255), 2)
 
+        # Draw white line mask as a blue overlay
+        if contours:
+            court_contour = max(contours, key=cv2.contourArea)
+            floor_clean = np.zeros(frame.shape[:2], dtype=np.uint8)
+            cv2.drawContours(floor_clean, [court_contour], -1, 255, cv2.FILLED)
+            line_mask = cv2.inRange(hsv, _LINE_LO, _LINE_HI)
+            line_mask = cv2.bitwise_and(line_mask, floor_clean)
+            lk = np.ones((5, 5), np.uint8)
+            line_mask = cv2.morphologyEx(line_mask, cv2.MORPH_CLOSE, lk)
+            line_mask = cv2.morphologyEx(line_mask, cv2.MORPH_OPEN,  lk)
+            overlay2 = out.copy()
+            overlay2[line_mask > 0] = (255, 100, 0)
+            cv2.addWeighted(overlay2, 0.5, out, 0.5, 0, out)
+
         # Draw detected corners
         corners = _detect_court_corners(frame)
         if corners is not None:
@@ -91,14 +110,20 @@ class HomographyEstimator:
 
 
 def _detect_court_corners(frame: np.ndarray) -> np.ndarray | None:
-    """Segment the hardwood court floor by color, find its convex hull,
-    and return (TL, TR, BL, BR) pixel corners."""
+    """Detect (TL, TR, BL, BR) pixel corners from white court line markings.
+
+    White painted lines (baselines, sidelines) define the actual playing
+    boundary regardless of how far the hardwood floor extends beyond them.
+    The floor mask is used only to constrain the white-line search to the
+    court area.  Falls back to the floor convex hull if white line detection
+    yields too few pixels or a degenerate quad.
+    """
     h, w = frame.shape[:2]
 
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    floor_mask = cv2.inRange(hsv, _FLOOR_LO, _FLOOR_HI)
 
-    # Close gaps (players standing on floor create holes), then remove noise
+    # ── Step 1: find the hardwood floor region ────────────────────────────
+    floor_mask = cv2.inRange(hsv, _FLOOR_LO, _FLOOR_HI)
     k_close = np.ones((25, 25), np.uint8)
     k_open  = np.ones((7,  7),  np.uint8)
     floor_mask = cv2.morphologyEx(floor_mask, cv2.MORPH_CLOSE, k_close)
@@ -108,12 +133,33 @@ def _detect_court_corners(frame: np.ndarray) -> np.ndarray | None:
                                    cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         return None
-
-    court = max(contours, key=cv2.contourArea)
-    if cv2.contourArea(court) < 0.10 * h * w:
+    court_contour = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(court_contour) < 0.10 * h * w:
         return None
 
-    hull = cv2.convexHull(court).reshape(-1, 2).astype(np.float32)
+    # Restrict white-line search to the largest floor blob only.
+    floor_clean = np.zeros((h, w), dtype=np.uint8)
+    cv2.drawContours(floor_clean, [court_contour], -1, 255, cv2.FILLED)
+
+    # ── Step 2: detect white court line pixels within the floor region ────
+    line_mask = cv2.inRange(hsv, _LINE_LO, _LINE_HI)
+    line_mask = cv2.bitwise_and(line_mask, floor_clean)
+    lk = np.ones((5, 5), np.uint8)
+    line_mask = cv2.morphologyEx(line_mask, cv2.MORPH_CLOSE, lk)
+    line_mask = cv2.morphologyEx(line_mask, cv2.MORPH_OPEN,  lk)
+
+    pts = cv2.findNonZero(line_mask)
+    if pts is not None and len(pts) >= 500:
+        pts_flat = pts.reshape(-1, 2).astype(np.float32)
+        hull = cv2.convexHull(
+            pts_flat.reshape(-1, 1, 2).astype(np.int32)
+        ).reshape(-1, 2).astype(np.float32)
+        corners = _quad_corners(hull)
+        if corners is not None and _quad_area(corners) > 0.10 * h * w:
+            return corners
+
+    # ── Fallback: floor boundary hull (less accurate) ─────────────────────
+    hull = cv2.convexHull(court_contour).reshape(-1, 2).astype(np.float32)
     return _quad_corners(hull)
 
 

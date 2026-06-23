@@ -40,6 +40,19 @@ COURT_BG     = (140, 180, 210)   # light hardwood tan
 LINE_CLR     = (255, 255, 255)
 FONT         = cv2.FONT_HERSHEY_SIMPLEX
 
+# Out-of-bounds filtering: IDs that project outside court bounds more than
+# OUTSIDE_RATIO of the time (after MIN_FRAMES observations) are excluded.
+_COURT_MARGIN_FT    = 5.0   # allow a small buffer beyond court edge
+_MIN_FRAMES         = 15    # observations needed before a verdict
+_OUTSIDE_RATIO      = 0.70  # >70% outside → exclude permanently
+
+
+def _in_bounds(wx: float, wy: float) -> bool:
+    return (
+        -_COURT_MARGIN_FT <= wx <= COURT_WIDTH_FT + _COURT_MARGIN_FT
+        and -_COURT_MARGIN_FT <= wy <= COURT_LENGTH_FT + _COURT_MARGIN_FT
+    )
+
 
 # ── Court canvas helpers ─────────────────────────────────────────────────────
 
@@ -150,6 +163,9 @@ def main() -> None:
     classifier = TeamClassifier()
     estimator  = HomographyEstimator()
     team_of: dict[int, int] = {}
+    inside_frames:  dict[int, int] = {}
+    outside_frames: dict[int, int] = {}
+    excluded_ids:   set[int] = set()
 
     print(f"Input:  {INPUT_PATH}  ({frame_w}x{frame_h} @ {fps:.1f}fps, {total} frames)")
     print(f"Output: {OUTPUT_PATH}  ({out_w}x{frame_h})")
@@ -194,7 +210,24 @@ def main() -> None:
                 if updated:
                     h_frames += 1
                 for td, (wx, wy) in zip(tracked, world):
-                    world_pts.append((float(wx), float(wy), team_of.get(td.tracker_id)))
+                    tid = td.tracker_id
+                    if tid in excluded_ids:
+                        continue
+                    near_court = _in_bounds(float(wx), float(wy))
+                    if near_court:
+                        inside_frames[tid]  = inside_frames.get(tid, 0) + 1
+                    else:
+                        outside_frames[tid] = outside_frames.get(tid, 0) + 1
+                    obs_count = inside_frames.get(tid, 0) + outside_frames.get(tid, 0)
+                    if obs_count >= _MIN_FRAMES:
+                        ratio = outside_frames.get(tid, 0) / obs_count
+                        if ratio >= _OUTSIDE_RATIO:
+                            excluded_ids.add(tid)
+                            continue
+                    # Only plot when truly within court — no clamping to edges.
+                    if (0 <= wx <= COURT_WIDTH_FT and
+                            0 <= wy <= COURT_LENGTH_FT):
+                        world_pts.append((float(wx), float(wy), team_of.get(tid)))
 
         # Build output frame
         cam_panel   = annotate_camera(frame, tracked, team_of)
@@ -208,6 +241,7 @@ def main() -> None:
         frame_idx += 1
         print(
             f"\r  frame {frame_idx}/{total}  tracked={len(tracked)}  "
+            f"plotted={len(world_pts)}  excluded={len(excluded_ids)}  "
             f"H={'OK' if updated else '--'}  age={estimator.H_age}",
             end="", flush=True,
         )
