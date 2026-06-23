@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import os
+import httpx
+from fastapi import HTTPException, Security
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import jwt, jwk, JWTError
+
+_bearer = HTTPBearer()
+_jwks_cache: dict | None = None
+
+
+def _get_jwks_url() -> str:
+    url = os.environ.get("CLERK_JWKS_URL")
+    if not url:
+        raise RuntimeError("CLERK_JWKS_URL environment variable is not set")
+    return url
+
+
+def _fetch_jwks() -> dict:
+    global _jwks_cache
+    if _jwks_cache is None:
+        resp = httpx.get(_get_jwks_url(), timeout=5.0)
+        resp.raise_for_status()
+        _jwks_cache = resp.json()
+    return _jwks_cache
+
+
+def get_current_user_id(
+    creds: HTTPAuthorizationCredentials = Security(_bearer),
+) -> str:
+    token = creds.credentials
+    try:
+        headers = jwt.get_unverified_headers(token)
+    except JWTError:
+        raise HTTPException(status_code=401, detail={"error": "Invalid token", "code": "INVALID_TOKEN"})
+
+    kid = headers.get("kid")
+    try:
+        jwks = _fetch_jwks()
+    except Exception:
+        raise HTTPException(status_code=401, detail={"error": "Could not fetch JWKS", "code": "JWKS_FETCH_FAILED"})
+
+    key_data = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
+    if key_data is None:
+        raise HTTPException(status_code=401, detail={"error": "Unknown token key", "code": "UNKNOWN_KID"})
+
+    try:
+        public_key = jwk.construct(key_data)
+        payload = jwt.decode(token, public_key, algorithms=["RS256"])
+        return payload["sub"]
+    except JWTError:
+        raise HTTPException(status_code=401, detail={"error": "Invalid token", "code": "INVALID_TOKEN"})
