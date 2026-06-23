@@ -63,7 +63,14 @@ def update_team(
         team.name = body.name
     if body.slug is not None:
         team.slug = body.slug
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={"error": "Slug already taken", "code": "SLUG_TAKEN"},
+        )
     db.refresh(team)
     return team
 
@@ -75,7 +82,10 @@ def list_members(
 ):
     return (
         db.query(TeamMember)
-        .filter(TeamMember.team_id == member.team_id)
+        .filter(
+            TeamMember.team_id == member.team_id,
+            TeamMember.accepted_at.isnot(None),
+        )
         .all()
     )
 

@@ -73,3 +73,23 @@ def test_update_member_role(client, db, team_with_admin):
     resp = client.patch("/team/members/user_to_promote", json={"role": "admin"})
     assert resp.status_code == 200
     assert resp.json()["role"] == "admin"
+
+
+def test_update_team_duplicate_slug_returns_409(client, db, team_with_admin):
+    # Create a second team
+    from Backend.api.models import Team, TeamMember, TeamRole
+    from datetime import datetime, timezone
+    other = Team(name="Other", slug="other-slug")
+    db.add(other)
+    db.flush()
+    other_member = TeamMember(
+        team_id=other.id,
+        user_id="user_other_admin",
+        role=TeamRole.admin,
+        accepted_at=datetime.now(timezone.utc),
+    )
+    db.add(other_member)
+    db.commit()
+    # Try to steal the slug
+    resp = client.patch("/team", json={"slug": "other-slug"})
+    assert resp.status_code == 409
