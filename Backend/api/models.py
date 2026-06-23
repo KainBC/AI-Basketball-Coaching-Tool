@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import enum
 import uuid
-from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Enum, Text
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Enum, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from Backend.api.database import Base
@@ -38,9 +38,10 @@ class Team(Base):
 
 class TeamMember(Base):
     __tablename__ = "team_members"
+    __table_args__ = (UniqueConstraint("team_id", "user_id", name="uq_team_member"),)
     id = Column(String, primary_key=True, default=_uuid)
     team_id = Column(String, ForeignKey("teams.id"), nullable=False)
-    user_id = Column(String, nullable=False)
+    user_id = Column(String, nullable=False, index=True)
     role = Column(Enum(TeamRole), nullable=False)
     invited_at = Column(DateTime(timezone=True), server_default=func.now())
     accepted_at = Column(DateTime(timezone=True), nullable=True)
@@ -51,7 +52,7 @@ class TeamMember(Base):
 class Game(Base):
     __tablename__ = "games"
     id = Column(String, primary_key=True, default=_uuid)
-    team_id = Column(String, ForeignKey("teams.id"), nullable=False)
+    team_id = Column(String, ForeignKey("teams.id"), nullable=False, index=True)
     title = Column(String, nullable=False)
     recorded_at = Column(DateTime(timezone=True), nullable=True)
     status = Column(Enum(GameStatus), nullable=False, default=GameStatus.uploading)
@@ -83,8 +84,8 @@ class Clip(Base):
 class Comment(Base):
     __tablename__ = "comments"
     id = Column(String, primary_key=True, default=_uuid)
-    game_id = Column(String, ForeignKey("games.id"), nullable=False)
-    clip_id = Column(String, ForeignKey("clips.id"), nullable=True)
+    game_id = Column(String, ForeignKey("games.id"), nullable=False, index=True)
+    clip_id = Column(String, ForeignKey("clips.id", ondelete="SET NULL"), nullable=True)
     author_id = Column(String, nullable=False)
     body = Column(Text, nullable=False)
     timestamp_ref = Column(Float, nullable=True)
@@ -97,8 +98,9 @@ class Comment(Base):
 
 class Reaction(Base):
     __tablename__ = "reactions"
+    __table_args__ = (UniqueConstraint("comment_id", "user_id", "emoji", name="uq_reaction"),)
     id = Column(String, primary_key=True, default=_uuid)
-    comment_id = Column(String, ForeignKey("comments.id"), nullable=False)
+    comment_id = Column(String, ForeignKey("comments.id"), nullable=False, index=True)
     user_id = Column(String, nullable=False)
     emoji = Column(String, nullable=False)
 
