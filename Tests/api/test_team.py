@@ -106,3 +106,45 @@ def test_update_member_role_invalid_role_returns_422(client, db, team_with_admin
     db.commit()
     resp = client.patch("/team/members/user_invalid_role", json={"role": "superuser"})
     assert resp.status_code == 422
+
+
+def test_send_invite_calls_clerk_api(client, team_with_admin):
+    from unittest.mock import patch, MagicMock
+    import os
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    with (
+        patch.dict(os.environ, {"CLERK_SECRET_KEY": "sk_test_secret"}),
+        patch("Backend.api.routers.team.httpx.post", return_value=mock_resp) as mock_post,
+    ):
+        resp = client.post("/team/invites", json={"email": "player@example.com", "role": "player"})
+    assert resp.status_code == 202
+    assert resp.json() == {"status": "invite_sent"}
+    mock_post.assert_called_once()
+    call_kwargs = mock_post.call_args
+    assert call_kwargs.kwargs["json"]["email_address"] == "player@example.com"
+    assert call_kwargs.kwargs["json"]["public_metadata"]["role"] == "player"
+    assert call_kwargs.kwargs["json"]["public_metadata"]["team_id"] == team_with_admin.id
+
+
+def test_send_invite_returns_502_when_clerk_fails(client, team_with_admin):
+    from unittest.mock import patch, MagicMock
+    import os
+    mock_resp = MagicMock()
+    mock_resp.status_code = 422
+    mock_resp.text = "Unprocessable"
+    with (
+        patch.dict(os.environ, {"CLERK_SECRET_KEY": "sk_test_secret"}),
+        patch("Backend.api.routers.team.httpx.post", return_value=mock_resp),
+    ):
+        resp = client.post("/team/invites", json={"email": "bad@example.com", "role": "coach"})
+    assert resp.status_code == 502
+
+
+def test_send_invite_requires_clerk_secret_key(client, team_with_admin):
+    import os
+    env = {k: v for k, v in os.environ.items() if k != "CLERK_SECRET_KEY"}
+    from unittest.mock import patch
+    with patch.dict(os.environ, env, clear=True):
+        resp = client.post("/team/invites", json={"email": "x@example.com", "role": "coach"})
+    assert resp.status_code == 500

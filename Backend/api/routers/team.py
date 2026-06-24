@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import httpx
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -10,7 +12,7 @@ from Backend.api.auth import get_current_user_id
 from Backend.api.deps import get_current_team_member, require_admin
 from Backend.api.models import Team, TeamMember, TeamRole
 from Backend.api.schemas import (
-    TeamCreate, TeamOut, TeamUpdate, TeamMemberOut, MemberRoleUpdate,
+    TeamCreate, TeamOut, TeamUpdate, TeamMemberOut, MemberRoleUpdate, InviteCreate,
 )
 
 router = APIRouter(tags=["team"])
@@ -135,8 +137,27 @@ def remove_member(
 
 @router.post("/team/invites", status_code=202)
 def send_invite(
+    body: InviteCreate,
     member: TeamMember = Depends(get_current_team_member),
 ):
-    # Invite delivery is handled by Clerk (POST to Clerk's invitation API).
-    # This endpoint is a stub — Plan 2 integrates Clerk invitations.
-    return {"status": "invite_queued"}
+    secret_key = os.environ.get("CLERK_SECRET_KEY")
+    if not secret_key:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "Clerk secret key not configured", "code": "CLERK_NOT_CONFIGURED"},
+        )
+    resp = httpx.post(
+        "https://api.clerk.com/v1/invitations",
+        headers={"Authorization": f"Bearer {secret_key}"},
+        json={
+            "email_address": body.email,
+            "public_metadata": {"team_id": member.team_id, "role": body.role},
+        },
+        timeout=10.0,
+    )
+    if resp.status_code not in (200, 201):
+        raise HTTPException(
+            status_code=502,
+            detail={"error": "Failed to send invitation", "code": "INVITE_FAILED"},
+        )
+    return {"status": "invite_sent"}
