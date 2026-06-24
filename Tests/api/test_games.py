@@ -57,3 +57,60 @@ def test_create_game_enqueues_process_task(client, team_with_admin, mock_process
     })
     assert resp.status_code == 201
     mock_process_game.delay.assert_called_once_with(resp.json()["id"])
+
+
+def test_websocket_sends_job_complete_when_game_ready(client, team_with_admin, game, db):
+    from Backend.api.models import GameStatus
+    game.status = GameStatus.ready
+    game.output_video_key = "outputs/test-id/animation.mp4"
+    db.commit()
+
+    with client.websocket_connect(f"/games/{game.id}/status") as ws:
+        msg = ws.receive_json()
+    assert msg["type"] == "job_complete"
+    assert msg["output_video_key"] == "outputs/test-id/animation.mp4"
+
+
+def test_websocket_sends_job_failed_when_game_failed(client, team_with_admin, game, db):
+    from Backend.api.models import GameStatus
+    game.status = GameStatus.failed
+    game.error_message = "Pipeline crashed"
+    db.commit()
+
+    with client.websocket_connect(f"/games/{game.id}/status") as ws:
+        msg = ws.receive_json()
+    assert msg["type"] == "job_failed"
+    assert msg["error"] == "Pipeline crashed"
+
+
+def test_websocket_sends_processing_status_update(client, team_with_admin, game, db):
+    from Backend.api.models import GameStatus, Game
+    import threading, time
+
+    game.status = GameStatus.processing
+    db.commit()
+
+    def flip_to_ready():
+        time.sleep(0.3)
+        s = db.__class__(bind=db.get_bind())
+        g = s.query(Game).filter(Game.id == game.id).first()
+        g.status = GameStatus.ready
+        g.output_video_key = "outputs/test/animation.mp4"
+        s.commit()
+        s.close()
+
+    t = threading.Thread(target=flip_to_ready, daemon=True)
+    t.start()
+
+    messages = []
+    with client.websocket_connect(f"/games/{game.id}/status") as ws:
+        while True:
+            msg = ws.receive_json()
+            messages.append(msg)
+            if msg["type"] in ("job_complete", "job_failed"):
+                break
+
+    t.join()
+    types = [m["type"] for m in messages]
+    assert "job_progress" in types
+    assert "job_complete" in types

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -73,3 +75,49 @@ def get_game(
             detail={"error": "Game not found", "code": "GAME_NOT_FOUND"},
         )
     return game
+
+
+@router.websocket("/{game_id}/status")
+async def game_status_ws(
+    websocket: WebSocket,
+    game_id: str,
+    db: Session = Depends(get_db),
+):
+    """Stream game processing status updates to the browser.
+
+    Polls the DB every 2 s and sends an event whenever status changes.
+    Closes automatically on job_complete or job_failed.
+    """
+    await websocket.accept()
+    last_status: str | None = None
+    try:
+        while True:
+            game = db.query(Game).filter(Game.id == game_id).first()
+            if game is None:
+                await websocket.send_json({"type": "error", "message": "Game not found"})
+                break
+
+            current = str(game.status)
+            if current != last_status:
+                last_status = current
+                if game.status == GameStatus.failed:
+                    await websocket.send_json({
+                        "type": "job_failed",
+                        "error": game.error_message or "Unknown error",
+                    })
+                    break
+                elif game.status == GameStatus.ready:
+                    await websocket.send_json({
+                        "type": "job_complete",
+                        "output_video_key": game.output_video_key,
+                    })
+                    break
+                else:
+                    await websocket.send_json({
+                        "type": "job_progress",
+                        "status": current,
+                    })
+
+            await asyncio.sleep(2)
+    except WebSocketDisconnect:
+        pass
