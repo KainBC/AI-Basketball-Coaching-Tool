@@ -4,7 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { getGame, getPlaybackUrls, listClips } from "@/lib/api";
 import { usePlayerStore } from "@/store/player";
 import CommentThread from "@/components/games/CommentThread";
-import ReactPlayer from "react-player";
+import ReactPlayerLib from "react-player";
+
+// react-player v2 ships as a ForwardRefExoticComponent; cast to any to avoid prop type mismatch
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ReactPlayer = ReactPlayerLib as any;
 
 export default function ClipDetailPage({ params }: { params: { id: string; clipId: string } }) {
   const { getToken } = useAuth();

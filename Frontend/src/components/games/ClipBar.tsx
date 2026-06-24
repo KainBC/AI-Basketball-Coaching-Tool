@@ -1,17 +1,19 @@
 "use client";
 import { useState } from "react";
 import type { RefObject } from "react";
-import type ReactPlayer from "react-player";
 import { useAuth } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClip } from "@/lib/api";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type PlayerRef = RefObject<any>;
 
 interface Props {
   currentTime: number;
   onSeek: (t: number) => void;
   gameId: string;
-  sourceRef: RefObject<ReactPlayer | null>;
-  courtRef: RefObject<ReactPlayer | null>;
+  sourceRef: PlayerRef;
+  courtRef: PlayerRef;
 }
 
 const DURATION = 600; // fallback duration in seconds

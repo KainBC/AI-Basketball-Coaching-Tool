@@ -31,7 +31,7 @@ export default function Sidebar() {
         ))}
       </nav>
       <div className="px-2 pt-4 border-t border-gray-100">
-        <UserButton signOutUrl="/" />
+        <UserButton afterSignOutUrl="/" />
       </div>
     </aside>
   );

@@ -1,8 +1,12 @@
 "use client";
 import { useCallback, useRef } from "react";
-import ReactPlayer from "react-player";
+import ReactPlayerLib from "react-player";
 import { usePlayerStore } from "@/store/player";
 import ClipBar from "./ClipBar";
+
+// react-player v2 ships as a ForwardRefExoticComponent; cast to any to avoid ref type mismatch
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ReactPlayer = ReactPlayerLib as any;
 
 interface Props {
   sourceUrl: string;
@@ -12,8 +16,10 @@ interface Props {
 
 export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
   const { currentTime, seek, setCurrentTime } = usePlayerStore();
-  const sourceRef = useRef<ReactPlayer>(null);
-  const courtRef  = useRef<ReactPlayer>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sourceRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const courtRef  = useRef<any>(null);
   const isSeeking = useRef(false);
 
   const onProgress = useCallback(({ playedSeconds }: { playedSeconds: number }) => {
