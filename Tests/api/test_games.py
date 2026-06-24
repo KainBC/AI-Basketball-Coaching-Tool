@@ -65,7 +65,7 @@ def test_websocket_sends_job_complete_when_game_ready(client, team_with_admin, g
     game.output_video_key = "outputs/test-id/animation.mp4"
     db.commit()
 
-    with client.websocket_connect(f"/games/{game.id}/status") as ws:
+    with client.websocket_connect(f"/games/{game.id}/status?token=fake-token") as ws:
         msg = ws.receive_json()
     assert msg["type"] == "job_complete"
     assert msg["output_video_key"] == "outputs/test-id/animation.mp4"
@@ -77,7 +77,7 @@ def test_websocket_sends_job_failed_when_game_failed(client, team_with_admin, ga
     game.error_message = "Pipeline crashed"
     db.commit()
 
-    with client.websocket_connect(f"/games/{game.id}/status") as ws:
+    with client.websocket_connect(f"/games/{game.id}/status?token=fake-token") as ws:
         msg = ws.receive_json()
     assert msg["type"] == "job_failed"
     assert msg["error"] == "Pipeline crashed"
@@ -112,7 +112,7 @@ def test_websocket_sends_processing_status_update(client, team_with_admin, game,
     # Mock sleep to be instant so we poll fast enough to catch the status flip
     with patch("Backend.api.routers.games.asyncio.sleep", AsyncMock()):
         messages = []
-        with client.websocket_connect(f"/games/{game.id}/status") as ws:
+        with client.websocket_connect(f"/games/{game.id}/status?token=fake-token") as ws:
             while True:
                 msg = ws.receive_json()
                 messages.append(msg)

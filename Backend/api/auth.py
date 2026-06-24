@@ -65,3 +65,45 @@ def get_current_user_id(
         return sub
     except JWTError:
         raise HTTPException(status_code=401, detail={"error": "Invalid token", "code": "INVALID_TOKEN"})
+
+
+def verify_token(token: str) -> str:
+    """Verify a raw JWT string and return the Clerk user_id (sub claim).
+
+    Raises HTTPException(401) on any validation failure.
+    Used by WebSocket endpoints where Security(HTTPBearer()) can't read headers.
+    """
+    try:
+        headers = jwt.get_unverified_headers(token)
+    except JWTError:
+        raise HTTPException(status_code=401, detail={"error": "Invalid token", "code": "INVALID_TOKEN"})
+
+    kid = headers.get("kid")
+    try:
+        jwks = _fetch_jwks()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail={"error": "Could not fetch JWKS", "code": "JWKS_FETCH_FAILED"})
+
+    key_data = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
+    if key_data is None:
+        global _jwks_cache
+        _jwks_cache = None
+        try:
+            jwks = _fetch_jwks()
+        except Exception:
+            raise HTTPException(status_code=401, detail={"error": "Could not fetch JWKS", "code": "JWKS_FETCH_FAILED"})
+        key_data = next((k for k in jwks.get("keys", []) if k.get("kid") == kid), None)
+        if key_data is None:
+            raise HTTPException(status_code=401, detail={"error": "Unknown token key", "code": "UNKNOWN_KID"})
+
+    try:
+        public_key = jwk.construct(key_data)
+        payload = jwt.decode(token, public_key, algorithms=["RS256"])
+        sub = payload.get("sub")
+        if not sub:
+            raise HTTPException(status_code=401, detail={"error": "Token missing sub claim", "code": "MISSING_SUB"})
+        return sub
+    except JWTError:
+        raise HTTPException(status_code=401, detail={"error": "Invalid token", "code": "INVALID_TOKEN"})

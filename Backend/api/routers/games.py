@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from Backend.api.auth import verify_token
 from Backend.api.database import get_db
 from Backend.api.deps import get_current_team_member
 from Backend.api.models import Game, GameStatus, TeamMember
@@ -81,18 +82,37 @@ def get_game(
 async def game_status_ws(
     websocket: WebSocket,
     game_id: str,
+    token: str = "",
     db: Session = Depends(get_db),
 ):
-    """Stream game processing status updates to the browser.
+    """Stream game processing status. Requires ?token=<clerk_jwt> query param."""
+    # Auth: verify JWT and team membership
+    try:
+        user_id = verify_token(token)
+    except Exception:
+        await websocket.close(code=4403)
+        return
 
-    Polls the DB every 2 s and sends an event whenever status changes.
-    Closes automatically on job_complete or job_failed.
-    """
+    member = (
+        db.query(TeamMember)
+        .filter(TeamMember.user_id == user_id, TeamMember.accepted_at.isnot(None))
+        .first()
+    )
+    if member is None:
+        await websocket.close(code=4403)
+        return
+
+    # Verify game belongs to member's team
+    initial_game = db.query(Game).filter(Game.id == game_id).first()
+    if initial_game is None or initial_game.team_id != member.team_id:
+        await websocket.close(code=4403)
+        return
+
     await websocket.accept()
     last_status: str | None = None
     try:
         while True:
-            db.expire_all()  # force fresh SELECT on each poll
+            db.expire_all()
             game = db.query(Game).filter(Game.id == game_id).first()
             if game is None:
                 await websocket.send_json({"type": "error", "message": "Game not found"})

@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
+from unittest.mock import patch
 
 from Backend.api.main import app
 from Backend.api.database import Base, get_db
@@ -69,8 +70,13 @@ def team_with_admin(db):
 
 
 @pytest.fixture(autouse=True)
+def mock_ws_verify_token():
+    with patch("Backend.api.routers.games.verify_token", return_value=TEST_USER_ID):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def mock_process_game():
-    from unittest.mock import patch
     with patch("Backend.api.routers.games.process_game") as mock:
         yield mock
 
