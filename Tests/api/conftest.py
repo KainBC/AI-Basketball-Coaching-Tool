@@ -68,6 +68,13 @@ def team_with_admin(db):
     return t
 
 
+@pytest.fixture(autouse=True)
+def mock_process_game():
+    from unittest.mock import patch
+    with patch("Backend.api.routers.games.process_game") as mock:
+        yield mock
+
+
 @pytest.fixture
 def game(db, team_with_admin):
     from Backend.api.models import Game, GameStatus

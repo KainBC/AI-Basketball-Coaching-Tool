@@ -48,3 +48,12 @@ def test_get_game_from_other_team_returns_403(client, db, game):
     # Restore
     app.dependency_overrides[get_current_user_id] = lambda: "user_test_abc123"
     assert resp.status_code == 403
+
+
+def test_create_game_enqueues_process_task(client, team_with_admin, mock_process_game):
+    resp = client.post("/games", json={
+        "title": "vs Bulls",
+        "source_video_key": "uploads/raw/bulls.mov",
+    })
+    assert resp.status_code == 201
+    mock_process_game.delay.assert_called_once_with(resp.json()["id"])

@@ -9,6 +9,7 @@ from Backend.api.deps import get_current_team_member
 from Backend.api.models import Game, GameStatus, TeamMember
 from Backend.api.schemas import GameCreate, GameOut, UploadUrlOut
 from Backend.api.r2 import generate_presigned_upload_url
+from Backend.worker.tasks import process_game
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -42,6 +43,7 @@ def create_game(
     db.add(game)
     db.commit()
     db.refresh(game)
+    process_game.delay(str(game.id))
     return game
 
 
