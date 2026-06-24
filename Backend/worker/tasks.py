@@ -26,7 +26,8 @@ def process_game(game_id: str) -> None:
         db.commit()
 
         # Download source video from R2
-        suffix = "." + game.source_video_key.rsplit(".", 1)[-1] if "." in game.source_video_key else ".mov"
+        _, ext = os.path.splitext(game.source_video_key)
+        suffix = ext if ext else ".mov"
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
             input_path = f.name
         download_from_r2(game.source_video_key, input_path)
