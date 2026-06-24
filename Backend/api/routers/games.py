@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
@@ -13,6 +14,18 @@ from Backend.api.models import Game, GameStatus, TeamMember
 from Backend.api.schemas import GameCreate, GameOut, UploadUrlOut
 from Backend.api.r2 import generate_presigned_upload_url
 from Backend.worker.tasks import process_game
+
+def _r2_client():
+    import boto3
+    from botocore.config import Config
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["R2_ENDPOINT_URL"],
+        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+        config=Config(signature_version="s3v4"),
+    )
+
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -142,3 +155,37 @@ async def game_status_ws(
             await asyncio.sleep(2)
     except WebSocketDisconnect:
         pass
+
+
+@router.get("/{game_id}/playback-url")
+def get_playback_url(
+    game_id: str,
+    member: TeamMember = Depends(get_current_team_member),
+    db: Session = Depends(get_db),
+):
+    """Return presigned R2 GET URLs for both video streams."""
+    game = db.query(Game).filter(Game.id == game_id).first()
+    if game is None or game.team_id != member.team_id:
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "Game not found", "code": "GAME_NOT_FOUND"},
+        )
+    if game.output_video_key is None:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "No output video yet", "code": "NOT_READY"},
+        )
+    bucket = os.environ["R2_BUCKET_NAME"]
+    client = _r2_client()
+
+    def signed(key: str) -> str:
+        return client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": bucket, "Key": key},
+            ExpiresIn=3600,
+        )
+
+    return {
+        "source_url": signed(game.source_video_key) if game.source_video_key else None,
+        "output_url": signed(game.output_video_key),
+    }

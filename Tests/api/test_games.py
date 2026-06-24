@@ -123,3 +123,30 @@ def test_websocket_sends_processing_status_update(client, team_with_admin, game,
     types = [m["type"] for m in messages]
     assert "job_progress" in types
     assert "job_complete" in types
+
+
+def test_get_playback_url_returns_urls_for_ready_game(client, team_with_admin, game, db):
+    from unittest.mock import patch, MagicMock
+    from Backend.api.models import GameStatus
+    game.status = GameStatus.ready
+    game.source_video_key = "uploads/raw/game.mov"
+    game.output_video_key = "outputs/game-id/animation.mp4"
+    db.commit()
+
+    mock_client = MagicMock()
+    mock_client.generate_presigned_url.side_effect = [
+        "https://r2.example.com/source",
+        "https://r2.example.com/output",
+    ]
+    with patch("Backend.api.routers.games._r2_client", return_value=mock_client), \
+         patch.dict("os.environ", {"R2_BUCKET_NAME": "test-bucket"}):
+        resp = client.get(f"/games/{game.id}/playback-url")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source_url"] == "https://r2.example.com/source"
+    assert body["output_url"] == "https://r2.example.com/output"
+
+
+def test_get_playback_url_returns_400_when_game_not_ready(client, team_with_admin, game):
+    resp = client.get(f"/games/{game.id}/playback-url")
+    assert resp.status_code == 400
