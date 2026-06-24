@@ -92,6 +92,7 @@ async def game_status_ws(
     last_status: str | None = None
     try:
         while True:
+            db.expire_all()  # force fresh SELECT on each poll
             game = db.query(Game).filter(Game.id == game_id).first()
             if game is None:
                 await websocket.send_json({"type": "error", "message": "Game not found"})

@@ -85,32 +85,41 @@ def test_websocket_sends_job_failed_when_game_failed(client, team_with_admin, ga
 
 def test_websocket_sends_processing_status_update(client, team_with_admin, game, db):
     from Backend.api.models import GameStatus, Game
+    from sqlalchemy.orm import sessionmaker
+    from unittest.mock import AsyncMock, patch
     import threading, time
 
     game.status = GameStatus.processing
     db.commit()
 
+    bg_engine = db.get_bind()
+    BgSession = sessionmaker(bind=bg_engine)
+
     def flip_to_ready():
-        time.sleep(0.3)
-        s = db.__class__(bind=db.get_bind())
-        g = s.query(Game).filter(Game.id == game.id).first()
-        g.status = GameStatus.ready
-        g.output_video_key = "outputs/test/animation.mp4"
-        s.commit()
-        s.close()
+        time.sleep(0.1)
+        s = BgSession()
+        try:
+            g = s.query(Game).filter(Game.id == game.id).first()
+            g.status = GameStatus.ready
+            g.output_video_key = "outputs/test/animation.mp4"
+            s.commit()
+        finally:
+            s.close()
 
     t = threading.Thread(target=flip_to_ready, daemon=True)
     t.start()
 
-    messages = []
-    with client.websocket_connect(f"/games/{game.id}/status") as ws:
-        while True:
-            msg = ws.receive_json()
-            messages.append(msg)
-            if msg["type"] in ("job_complete", "job_failed"):
-                break
+    # Mock sleep to be instant so we poll fast enough to catch the status flip
+    with patch("Backend.api.routers.games.asyncio.sleep", AsyncMock()):
+        messages = []
+        with client.websocket_connect(f"/games/{game.id}/status") as ws:
+            while True:
+                msg = ws.receive_json()
+                messages.append(msg)
+                if msg["type"] in ("job_complete", "job_failed"):
+                    break
 
-    t.join()
+    t.join(timeout=2)
     types = [m["type"] for m in messages]
     assert "job_progress" in types
     assert "job_complete" in types
