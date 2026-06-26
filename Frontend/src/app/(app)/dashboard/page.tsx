@@ -3,6 +3,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { listGames } from "@/lib/api";
 import GameCard from "@/components/games/GameCard";
+import PageHeader from "@/components/layout/PageHeader";
 import Link from "next/link";
 
 export default function DashboardPage() {
@@ -16,27 +17,26 @@ export default function DashboardPage() {
     },
   });
 
-  if (isLoading) return <div className="text-gray-500">Loading games…</div>;
-  if (error) return <div className="text-red-600">Could not load games: {(error as Error).message}</div>;
-
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Dashboard</h1>
-        <Link
-          href="/games/upload"
-          className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition"
-        >
-          + Upload game
+      <PageHeader title="Dashboard" />
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg text-text">My Videos</h2>
+        <Link href="/games/upload" className="text-sm text-accent hover:text-accent-hover transition-colors">
+          + New Play
         </Link>
       </div>
-      {games.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
+      {isLoading ? (
+        <div className="text-muted">Loading games…</div>
+      ) : error ? (
+        <div className="text-red-300">Could not load games: {(error as Error).message}</div>
+      ) : games.length === 0 ? (
+        <div className="text-center py-16 text-muted">
           <p className="text-5xl mb-4">🎬</p>
           <p className="font-medium">No games yet — upload your first Hudl clip.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {games.map((g) => <GameCard key={g.id} game={g} />)}
         </div>
       )}
