@@ -98,8 +98,10 @@ def run_pipeline(input_path: str, output_path: str) -> None:
     panel_w = int(_CW * scale)
     out_w   = fw + panel_w
 
+    # H.264 (avc1) so the output plays in browser <video> elements.
+    # mp4v (MPEG-4 Part 2) is not decodable by Chrome/Safari.
     writer = cv2.VideoWriter(
-        output_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (out_w, fh),
+        output_path, cv2.VideoWriter_fourcc(*"avc1"), fps, (out_w, fh),
     )
 
     tracker    = PlayerTracker(frame_rate=fps)
