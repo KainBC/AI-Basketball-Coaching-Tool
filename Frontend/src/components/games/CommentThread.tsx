@@ -61,18 +61,18 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 overflow-y-auto space-y-3 mb-3">
-        {isLoading && <p className="text-sm text-gray-400">Loading…</p>}
+        {isLoading && <p className="text-sm text-muted">Loading…</p>}
         {!isLoading && comments.length === 0 && (
-          <p className="text-sm text-gray-400 text-center py-8">No comments yet.</p>
+          <p className="text-sm text-muted text-center py-8">No comments yet.</p>
         )}
         {comments.map((c) => (
-          <div key={c.id} className="bg-white rounded-xl border border-gray-100 p-3 text-sm">
-            <p className="text-gray-800">{c.body}</p>
+          <div key={c.id} className="bg-surface rounded-xl border border-border p-3 text-sm">
+            <p className="text-text">{c.body}</p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               {c.timestamp_ref != null && (
                 <button
                   onClick={() => onSeek(c.timestamp_ref!)}
-                  className="text-xs text-indigo-600 font-mono hover:underline"
+                  className="text-xs text-accent font-mono hover:underline"
                 >
                   ▶ {fmt(c.timestamp_ref)}
                 </button>
@@ -84,7 +84,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
                     key={emoji}
                     onClick={() => react.mutate({ commentId: c.id, emoji })}
                     className={`text-xs px-2 py-0.5 rounded-full border transition ${
-                      count > 0 ? "border-indigo-300 bg-indigo-50" : "border-gray-200 hover:border-gray-300"
+                      count > 0 ? "border-accent/50 bg-surface-2" : "border-border hover:border-muted"
                     }`}
                   >
                     {emoji}{count > 0 ? ` ${count}` : ""}
@@ -93,7 +93,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
               })}
               <button
                 onClick={() => remove.mutate(c.id)}
-                className="ml-auto text-xs text-gray-300 hover:text-red-400"
+                className="ml-auto text-xs text-subtle hover:text-red-300"
               >
                 ✕
               </button>
@@ -102,15 +102,15 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
         ))}
       </div>
 
-      <div className="border-t border-gray-100 pt-3 space-y-2">
+      <div className="border-t border-border pt-3 space-y-2">
         {pinTime != null && (
-          <div className="flex items-center gap-2 text-xs text-indigo-600">
+          <div className="flex items-center gap-2 text-xs text-accent">
             <span>📍 Pinned to {fmt(pinTime)}</span>
-            <button onClick={() => setPinTime(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+            <button onClick={() => setPinTime(null)} className="text-muted hover:text-text">✕</button>
           </div>
         )}
         <textarea
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="w-full border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent"
           rows={2}
           placeholder="Add a comment… (@ timestamp to pin)"
           value={body}
@@ -120,7 +120,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
           <button
             onClick={() => addComment.mutate()}
             disabled={body.trim() === "" || addComment.isPending}
-            className="flex-1 bg-indigo-600 text-white py-1.5 rounded-lg text-sm font-medium hover:bg-indigo-700 transition disabled:opacity-50"
+            className="flex-1 bg-accent text-white py-1.5 rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
           >
             {addComment.isPending ? "Posting…" : "Post"}
           </button>

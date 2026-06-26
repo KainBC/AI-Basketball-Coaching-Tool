@@ -25,20 +25,20 @@ export default function ClipDetailPage({ params }: { params: { id: string; clipI
   });
 
   const clip = clips?.find((c) => c.id === params.clipId);
-  if (!clip || !urls) return <div className="text-gray-400 p-8">Loading clip…</div>;
+  if (!clip || !urls) return <div className="text-muted p-8">Loading clip…</div>;
 
   const clippedUrl = `${urls.output_url}#t=${clip.start_time},${clip.end_time}`;
 
   return (
     <div className="grid grid-cols-3 gap-6 h-[calc(100vh-6rem)]">
       <div className="col-span-2 flex flex-col gap-4">
-        <h2 className="font-bold text-lg">{clip.title}</h2>
-        <div className="aspect-video bg-black rounded-xl overflow-hidden">
+        <h2 className="font-bold text-lg text-text">{clip.title}</h2>
+        <div className="aspect-video bg-black rounded-xl border border-border overflow-hidden">
           <ReactPlayer url={clippedUrl} width="100%" height="100%" controls />
         </div>
       </div>
       <div className="overflow-hidden flex flex-col">
-        <h3 className="font-semibold mb-3">Comments</h3>
+        <h3 className="font-semibold mb-3 text-text">Notes</h3>
         <div className="flex-1 overflow-hidden">
           <CommentThread gameId={params.id} clipId={params.clipId} onSeek={seek} />
         </div>

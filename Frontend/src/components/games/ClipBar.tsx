@@ -44,11 +44,11 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-3 space-y-2">
+    <div className="bg-surface rounded-xl border border-border p-3 space-y-2">
       <div className="relative">
         {isClipping && (
           <div
-            className="absolute top-1/2 -translate-y-1/2 h-2 bg-indigo-200 rounded"
+            className="absolute top-1/2 -translate-y-1/2 h-2 bg-accent/40 rounded"
             style={{
               left: `${(clipStart / DURATION) * 100}%`,
               width: `${((currentTime - clipStart) / DURATION) * 100}%`,
@@ -63,21 +63,21 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
           step={0.25}
           value={currentTime}
           onChange={(e) => onSeek(Number(e.target.value))}
-          className="w-full h-2 appearance-none bg-gray-200 rounded cursor-pointer accent-indigo-600 relative z-10"
+          className="w-full h-2 appearance-none bg-surface-2 rounded cursor-pointer accent-accent relative z-10"
         />
       </div>
       <div className="flex items-center gap-2">
         {!isClipping ? (
           <button
             onClick={() => setClipStart(currentTime)}
-            className="text-xs px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full font-medium hover:bg-indigo-200 transition"
+            className="text-xs px-3 py-1 bg-surface-2 text-accent rounded-full font-medium hover:bg-surface-2/70 transition"
           >
             ✂ Start clip
           </button>
         ) : (
           <>
             <input
-              className="flex-1 border border-gray-300 rounded px-2 py-1 text-xs"
+              className="flex-1 border border-border bg-surface-2 text-text rounded px-2 py-1 text-xs"
               placeholder="Clip title"
               value={clipTitle}
               onChange={(e) => setClipTitle(e.target.value)}
@@ -85,19 +85,19 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
             <button
               onClick={saveClip}
               disabled={saving || clipTitle.trim() === ""}
-              className="text-xs px-3 py-1 bg-indigo-600 text-white rounded-full font-medium hover:bg-indigo-700 transition disabled:opacity-50"
+              className="text-xs px-3 py-1 bg-accent text-white rounded-full font-medium hover:bg-accent-hover transition disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save clip"}
             </button>
             <button
               onClick={() => { setClipStart(null); setClipTitle(""); }}
-              className="text-xs px-2 py-1 text-gray-400 hover:text-gray-600"
+              className="text-xs px-2 py-1 text-muted hover:text-text"
             >
               Cancel
             </button>
           </>
         )}
-        <span className="ml-auto text-xs text-gray-400 tabular-nums">
+        <span className="ml-auto text-xs text-muted tabular-nums">
           {Math.floor(currentTime / 60)}:{String(Math.floor(currentTime % 60)).padStart(2, "0")}
         </span>
       </div>
