@@ -39,16 +39,16 @@ export default function ProcessingCard({ status, errorMessage, gameId, apiUrl, t
   }, [gameId, apiUrl, token, status, router]);
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm max-w-md mx-auto mt-16">
-      <div className={`text-5xl mb-4 ${status === "failed" ? "text-red-500" : "animate-spin inline-block"}`}>
+    <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm max-w-md mx-auto mt-16">
+      <div className={`text-5xl mb-4 ${status === "failed" ? "text-red-500" : "text-accent animate-spin inline-block"}`}>
         {STATUS_ICON[status]}
       </div>
-      <h2 className="text-lg font-semibold text-gray-900 mb-2">{STATUS_LABEL[status]}</h2>
+      <h2 className="text-lg font-semibold text-text mb-2">{STATUS_LABEL[status]}</h2>
       {status === "failed" && errorMessage && (
-        <p className="text-sm text-red-600 mb-4">{errorMessage}</p>
+        <p className="text-sm text-red-300 mb-4">{errorMessage}</p>
       )}
       {status !== "failed" && (
-        <p className="text-sm text-gray-500">The video is being processed. This usually takes a few minutes.</p>
+        <p className="text-sm text-muted">The video is being processed. This usually takes a few minutes.</p>
       )}
     </div>
   );

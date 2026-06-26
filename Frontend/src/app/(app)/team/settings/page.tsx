@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getTeam, updateTeam, listMembers, sendInvite, updateMemberRole, removeMember } from "@/lib/api";
+import PageHeader from "@/components/layout/PageHeader";
 
 export default function TeamSettingsPage() {
   const { getToken } = useAuth();
@@ -45,14 +46,14 @@ export default function TeamSettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6">Team Settings</h1>
-      <div className="flex gap-4 border-b border-gray-200 mb-6">
+      <PageHeader title="Teams" />
+      <div className="flex gap-4 border-b border-border mb-6">
         {(["general", "members"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             className={`pb-2 text-sm font-medium capitalize border-b-2 transition ${
-              tab === t ? "border-indigo-600 text-indigo-600" : "border-transparent text-gray-500 hover:text-gray-700"
+              tab === t ? "border-accent text-accent" : "border-transparent text-muted hover:text-text"
             }`}
           >
             {t}
@@ -63,9 +64,9 @@ export default function TeamSettingsPage() {
       {tab === "general" && (
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Team name</label>
+            <label className="block text-sm font-medium text-muted mb-1">Team name</label>
             <input
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              className="w-full border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -73,7 +74,7 @@ export default function TeamSettingsPage() {
           <button
             onClick={() => saveTeam.mutate()}
             disabled={saveTeam.isPending}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition disabled:opacity-50"
+            className="px-4 py-2 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
           >
             {saveTeam.isPending ? "Saving…" : "Save changes"}
           </button>
@@ -84,13 +85,13 @@ export default function TeamSettingsPage() {
         <div className="space-y-6">
           <div className="space-y-2">
             {members.map((m) => (
-              <div key={m.user_id} className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-4 py-3">
-                <span className="text-sm font-mono text-gray-600">{m.user_id.slice(0, 16)}…</span>
+              <div key={m.user_id} className="flex items-center justify-between bg-surface border border-border rounded-lg px-4 py-3">
+                <span className="text-sm font-mono text-muted">{m.user_id.slice(0, 16)}…</span>
                 <div className="flex items-center gap-2">
                   <select
                     value={m.role}
                     onChange={(e) => changeRole.mutate({ userId: m.user_id, role: e.target.value })}
-                    className="text-xs border border-gray-200 rounded px-2 py-1"
+                    className="text-xs border border-border bg-surface-2 text-text rounded px-2 py-1"
                   >
                     <option value="admin">admin</option>
                     <option value="coach">coach</option>
@@ -98,7 +99,7 @@ export default function TeamSettingsPage() {
                   </select>
                   <button
                     onClick={() => remove.mutate(m.user_id)}
-                    className="text-xs text-red-400 hover:text-red-600"
+                    className="text-xs text-red-300 hover:text-red-200"
                   >
                     Remove
                   </button>
@@ -106,11 +107,11 @@ export default function TeamSettingsPage() {
               </div>
             ))}
           </div>
-          <div className="border-t border-gray-100 pt-4 space-y-3">
-            <h3 className="text-sm font-semibold">Invite someone</h3>
+          <div className="border-t border-border pt-4 space-y-3">
+            <h3 className="text-sm font-semibold text-text">Invite someone</h3>
             <div className="flex gap-2">
               <input
-                className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                className="flex-1 border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm"
                 placeholder="Email address"
                 type="email"
                 value={inviteEmail}
@@ -119,7 +120,7 @@ export default function TeamSettingsPage() {
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                className="border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm"
               >
                 <option value="coach">Coach</option>
                 <option value="player">Player</option>
@@ -128,7 +129,7 @@ export default function TeamSettingsPage() {
               <button
                 onClick={() => invite.mutate()}
                 disabled={invite.isPending || inviteEmail.trim() === ""}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition disabled:opacity-50"
+                className="px-4 py-2 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
               >
                 {invite.isPending ? "Sending…" : "Invite"}
               </button>

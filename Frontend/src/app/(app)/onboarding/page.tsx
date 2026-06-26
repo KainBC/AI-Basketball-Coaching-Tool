@@ -30,12 +30,12 @@ export default function OnboardingPage() {
 
   return (
     <div className="max-w-md mx-auto mt-16">
-      <h1 className="text-2xl font-bold mb-6">Set up your team</h1>
+      <h1 className="text-2xl font-light text-text mb-6">Set up your team</h1>
       <form onSubmit={handleCreate} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Team name</label>
+          <label className="block text-sm font-medium text-muted mb-1">Team name</label>
           <input
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Wildcats"
@@ -43,20 +43,20 @@ export default function OnboardingPage() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Team URL slug</label>
+          <label className="block text-sm font-medium text-muted mb-1">Team URL slug</label>
           <input
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full border border-border bg-surface-2 text-text rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             value={slug}
             onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
             placeholder="wildcats"
             required
           />
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-300">{error}</p>}
         <button
           type="submit"
           disabled={loading}
-          className="w-full bg-indigo-600 text-white py-2 rounded-lg font-medium hover:bg-indigo-700 transition disabled:opacity-50"
+          className="w-full bg-accent text-white py-2 rounded-lg font-medium hover:bg-accent-hover transition disabled:opacity-50"
         >
           {loading ? "Creating…" : "Create team"}
         </button>
