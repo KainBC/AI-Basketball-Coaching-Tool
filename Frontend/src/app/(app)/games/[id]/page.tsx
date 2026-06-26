@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getGame, getPlaybackUrls } from "@/lib/api";
 import ProcessingCard from "@/components/games/ProcessingCard";
 import DualPlayer from "@/components/games/DualPlayer";
+import PageHeader from "@/components/layout/PageHeader";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -29,11 +30,11 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
   });
 
   if (isLoading || !game) {
-    return <div className="text-gray-500">Loading game…</div>;
+    return <div className="text-muted">Loading game…</div>;
   }
 
   if (game.status !== "ready") {
-    if (!token) return <div className="text-gray-500">Loading…</div>;
+    if (!token) return <div className="text-muted">Loading…</div>;
     return (
       <ProcessingCard
         status={game.status as "uploading" | "processing" | "failed"}
@@ -45,13 +46,11 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
     );
   }
 
-  if (!urls) return <div className="text-gray-500">Loading playback…</div>;
+  if (!urls) return <div className="text-muted">Loading playback…</div>;
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold">{game.title}</h1>
-      </div>
+      <PageHeader title={game.title} />
       <DualPlayer
         sourceUrl={urls.source_url ?? ""}
         outputUrl={urls.output_url}
