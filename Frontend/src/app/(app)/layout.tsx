@@ -6,9 +6,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { userId } = await auth();
   if (!userId) redirect("/");
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-bg">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto bg-gray-50 p-6">{children}</main>
+      <main className="flex-1 overflow-y-auto bg-bg p-8 text-text">{children}</main>
     </div>
   );
 }
