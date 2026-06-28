@@ -72,7 +72,7 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
             onClick={() => setClipStart(currentTime)}
             className="text-xs px-3 py-1 bg-surface-2 text-accent rounded-full font-medium hover:bg-surface-2/70 transition"
           >
-            ✂ Start clip
+            Start clip
           </button>
         ) : (
           <>
@@ -85,7 +85,7 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
             <button
               onClick={saveClip}
               disabled={saving || clipTitle.trim() === ""}
-              className="text-xs px-3 py-1 bg-accent text-white rounded-full font-medium hover:bg-accent-hover transition disabled:opacity-50"
+              className="text-xs px-3 py-1 bg-accent text-bg rounded-full font-medium hover:bg-accent-hover transition disabled:opacity-50"
             >
               {saving ? "Saving…" : "Save clip"}
             </button>

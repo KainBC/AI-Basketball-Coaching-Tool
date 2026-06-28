@@ -74,7 +74,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
                   onClick={() => onSeek(c.timestamp_ref!)}
                   className="text-xs text-accent font-mono hover:underline"
                 >
-                  ▶ {fmt(c.timestamp_ref)}
+                  {fmt(c.timestamp_ref)}
                 </button>
               )}
               {["🔥", "👍", "💡"].map((emoji) => {
@@ -105,7 +105,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
       <div className="border-t border-border pt-3 space-y-2">
         {pinTime != null && (
           <div className="flex items-center gap-2 text-xs text-accent">
-            <span>📍 Pinned to {fmt(pinTime)}</span>
+            <span>Pinned to {fmt(pinTime)}</span>
             <button onClick={() => setPinTime(null)} className="text-muted hover:text-text">✕</button>
           </div>
         )}
@@ -120,7 +120,7 @@ export default function CommentThread({ gameId, clipId, onSeek }: Props) {
           <button
             onClick={() => addComment.mutate()}
             disabled={body.trim() === "" || addComment.isPending}
-            className="flex-1 bg-accent text-white py-1.5 rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
+            className="flex-1 bg-accent text-bg py-1.5 rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
           >
             {addComment.isPending ? "Posting…" : "Post"}
           </button>

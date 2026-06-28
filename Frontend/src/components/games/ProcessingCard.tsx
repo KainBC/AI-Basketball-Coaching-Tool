@@ -16,12 +16,6 @@ const STATUS_LABEL: Record<Props["status"], string> = {
   failed:     "Processing failed",
 };
 
-const STATUS_ICON: Record<Props["status"], string> = {
-  uploading:  "⬆",
-  processing: "⚙",
-  failed:     "✕",
-};
-
 export default function ProcessingCard({ status, errorMessage, gameId, apiUrl, token }: Props) {
   const router = useRouter();
 
@@ -40,8 +34,12 @@ export default function ProcessingCard({ status, errorMessage, gameId, apiUrl, t
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm max-w-md mx-auto mt-16">
-      <div className={`text-5xl mb-4 ${status === "failed" ? "text-red-500" : "text-accent animate-spin inline-block"}`}>
-        {STATUS_ICON[status]}
+      <div className="flex justify-center mb-4">
+        {status === "failed" ? (
+          <div className="w-10 h-10 rounded-full bg-red-500/20 border-2 border-red-400" />
+        ) : (
+          <div className="w-10 h-10 rounded-full border-4 border-surface-2 border-t-accent animate-spin" />
+        )}
       </div>
       <h2 className="text-lg font-semibold text-text mb-2">{STATUS_LABEL[status]}</h2>
       {status === "failed" && errorMessage && (

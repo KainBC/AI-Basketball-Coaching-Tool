@@ -92,7 +92,7 @@ export default function UploadPage() {
         <button
           type="submit"
           disabled={stage === "uploading" || stage === "creating"}
-          className="w-full bg-accent text-white py-2 rounded-lg font-medium hover:bg-accent-hover transition disabled:opacity-50"
+          className="w-full bg-accent text-bg py-2 rounded-lg font-medium hover:bg-accent-hover transition disabled:opacity-50"
         >
           {stage === "uploading" ? `Uploading ${progress}%…` : stage === "creating" ? "Starting…" : "Upload & Process"}
         </button>

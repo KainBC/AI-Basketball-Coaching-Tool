@@ -11,7 +11,7 @@ const STATUS_STYLES: Record<Game["status"], string> = {
 export default function GameCard({ game }: { game: Game }) {
   return (
     <Link href={`/games/${game.id}`} className="block rounded-xl border border-border bg-surface p-4 transition hover:bg-surface-2">
-      <div className="aspect-video bg-surface-2 rounded-lg mb-3 flex items-center justify-center text-4xl">🏀</div>
+      <div className="aspect-video bg-surface-2 rounded-lg mb-3" />
       <h3 className="font-medium text-text truncate">{game.title}</h3>
       <div className="mt-2 flex items-center justify-between">
         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLES[game.status]}`}>

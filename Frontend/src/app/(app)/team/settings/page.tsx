@@ -74,7 +74,7 @@ export default function TeamSettingsPage() {
           <button
             onClick={() => saveTeam.mutate()}
             disabled={saveTeam.isPending}
-            className="px-4 py-2 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
+            className="px-4 py-2 bg-accent text-bg rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
           >
             {saveTeam.isPending ? "Saving…" : "Save changes"}
           </button>
@@ -129,7 +129,7 @@ export default function TeamSettingsPage() {
               <button
                 onClick={() => invite.mutate()}
                 disabled={invite.isPending || inviteEmail.trim() === ""}
-                className="px-4 py-2 bg-accent text-white rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
+                className="px-4 py-2 bg-accent text-bg rounded-lg text-sm font-medium hover:bg-accent-hover transition disabled:opacity-50"
               >
                 {invite.isPending ? "Sending…" : "Invite"}
               </button>

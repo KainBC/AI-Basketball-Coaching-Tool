@@ -4,7 +4,7 @@ import { SignInButton, SignedIn, SignedOut } from "@clerk/nextjs";
 export default function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-bg text-text">
-      <h1 className="text-5xl font-bold">🏀 Basketball Drawer</h1>
+      <h1 className="text-5xl font-bold">Basketball Drawer</h1>
       <p className="text-muted text-lg">AI-powered top-down play visualizer for coaching staff.</p>
       <SignedOut>
         <SignInButton mode="modal">

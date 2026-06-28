@@ -15,7 +15,6 @@ export default async function ClipsPage({ params }: { params: { id: string } }) 
       <Link href={`/games/${params.id}`} className="text-sm text-accent hover:text-accent-hover">← Back to game</Link>
       {clips.length === 0 ? (
         <div className="text-center py-16 text-muted">
-          <p className="text-4xl mb-4">✂</p>
           <p>No clips yet — open the game and drag the clip bar to create one.</p>
         </div>
       ) : (

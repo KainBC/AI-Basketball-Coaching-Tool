@@ -32,7 +32,6 @@ export default function DashboardPage() {
         <div className="text-red-300">Could not load games: {(error as Error).message}</div>
       ) : games.length === 0 ? (
         <div className="text-center py-16 text-muted">
-          <p className="text-5xl mb-4">🎬</p>
           <p className="font-medium">No games yet — upload your first Hudl clip.</p>
         </div>
       ) : (

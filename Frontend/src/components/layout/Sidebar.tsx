@@ -40,7 +40,6 @@ export default function Sidebar() {
           <div
             key={label}
             className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium text-subtle cursor-not-allowed select-none"
-            aria-disabled="true"
           >
             {label}
             <span className="text-[10px] uppercase tracking-wide text-subtle/70 border border-border rounded px-1">Soon</span>
