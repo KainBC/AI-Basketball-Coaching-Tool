@@ -74,3 +74,16 @@ def _vertices_to_keypoints(xy: np.ndarray, confidence: np.ndarray) -> list[Court
             confidence=float(confidence[idx]),
         ))
     return keypoints
+
+
+def detect_court_keypoints(frame: np.ndarray) -> list[CourtKeypoint]:
+    """Run the local court-keypoint model on one BGR frame -> named CourtKeypoints.
+
+    Returns [] when the model detects nothing (no keypoints / no confidences).
+    """
+    model = _get_model()
+    result = model.infer(frame, confidence=DETECTION_CONFIDENCE)[0]
+    key_points = sv.KeyPoints.from_inference(result)
+    if key_points.confidence is None or len(key_points.xy) == 0:
+        return []
+    return _vertices_to_keypoints(key_points.xy[0], key_points.confidence[0])
