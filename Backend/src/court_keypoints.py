@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+import numpy as np
+import supervision as sv
+
+# Court-keypoint detection model (Roboflow), run LOCALLY via inference.get_model.
+# Weights download once; needs ROBOFLOW_API_KEY. From the Roboflow basketball notebook.
+COURT_MODEL_ID = "basketball-court-detection-2/14"
+
+# Confidence handed to the model's infer(). Intentionally low so borderline
+# keypoints survive to aggregation, where auto_calibrate applies the real gate.
+DETECTION_CONFIDENCE = 0.3
+
+# The model emits an ordered, fixed set of court vertices, index-aligned with the
+# roboflow `sports` NBA CourtConfiguration.vertices. The sports frame (x=length,
+# y=width) is the transpose of our court_config frame (x=width, y=length); mapping
+# each named landmark through that transpose gives the vertex indices below.
+# VERIFY EMPIRICALLY (auto_calibrate --debug) before trusting the orientation.
+LANDMARK_BY_VERTEX: dict[int, str] = {
+    0:  "near_baseline_left",
+    5:  "near_baseline_right",
+    9:  "near_ft_left",
+    11: "near_ft_right",
+    15: "left_sideline_half",
+    16: "center",
+    17: "right_sideline_half",
+    21: "far_ft_left",
+    23: "far_ft_right",
+    27: "far_baseline_left",
+    32: "far_baseline_right",
+}
+
+
+@dataclass(frozen=True)
+class CourtKeypoint:
+    landmark: str
+    x: float
+    y: float
+    confidence: float
+
+
+_model = None
+
+
+def _get_model():
+    global _model
+    if _model is None:
+        api_key = os.environ.get("ROBOFLOW_API_KEY")
+        if not api_key:
+            raise EnvironmentError("ROBOFLOW_API_KEY environment variable is not set")
+        from inference import get_model  # lazy: heavy import, only needed at runtime
+        _model = get_model(model_id=COURT_MODEL_ID, api_key=api_key)
+    return _model
+
+
+def _vertices_to_keypoints(xy: np.ndarray, confidence: np.ndarray) -> list[CourtKeypoint]:
+    """Map an ordered vertex array + confidences to named CourtKeypoints.
+
+    xy: shape (N, 2) pixel coords; confidence: shape (N,). Only vertex indices in
+    LANDMARK_BY_VERTEX and within bounds are emitted. No confidence filtering here.
+    """
+    keypoints: list[CourtKeypoint] = []
+    n = len(xy)
+    for idx, landmark in LANDMARK_BY_VERTEX.items():
+        if idx >= n:
+            continue
+        keypoints.append(CourtKeypoint(
+            landmark=landmark,
+            x=float(xy[idx][0]),
+            y=float(xy[idx][1]),
+            confidence=float(confidence[idx]),
+        ))
+    return keypoints
