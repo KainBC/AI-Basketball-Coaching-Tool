@@ -1,5 +1,14 @@
 # Local Court Keypoint Detection Integration Implementation Plan
 
+> **Executed & verified 2026-07-26.** Tasks 1–4 implemented as written and
+> reviewed clean. Task 5 (empirical verification) then **reversed decision A1**:
+> the warp/median aggregation in Tasks 3–4 was replaced by single-best-frame
+> selection (`select_calibration_frame`), removing `_warp_keypoints`,
+> `_aggregate`, and the `CameraTracker` dependency. It also required an
+> Apple-Silicon torch shim in `court_keypoints._get_model`. See the design doc's
+> 2026-07-26 addendum for the authoritative current design; the task text below
+> is the original plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the manual court-calibration click step with a Roboflow court-keypoint model run locally, aggregated over several frames, producing the same calibration JSON the homography stack already consumes.

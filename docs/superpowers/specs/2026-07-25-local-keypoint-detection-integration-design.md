@@ -1,8 +1,10 @@
 # Local Court Keypoint Detection Integration — Design
 
-**Date:** 2026-07-25
+**Date:** 2026-07-25 (updated 2026-07-26)
 **Branch:** `local-keypoint-detection-integration`
-**Status:** Approved design, pending implementation plan
+**Status:** Implemented and empirically verified. **Decision A1 (multi-frame
+warp-and-aggregate) was reversed after verification** — see the 2026-07-26
+addendum at the bottom.
 
 ## Goal
 
@@ -41,18 +43,27 @@ Reference: Roboflow notebook
 2. **Notebook's public Roboflow court model**, loaded with `inference.get_model`
    so inference runs **locally** (weights downloaded once; API key needed only
    to fetch them).
-3. **Aggregate over N frames** with a per-landmark median of high-confidence
-   detections (not a single frame).
+3. ~~**Aggregate over N frames** with a per-landmark median of high-confidence
+   detections (not a single frame).~~ **REVERSED 2026-07-26** → single best
+   frame (see addendum). Verification showed cross-frame aggregation degrades,
+   not improves, the result on panning footage.
 4. **Write the same `anchors` calibration JSON** as `calibrate_click.py` — a
    drop-in replacement; the homography stack is not modified.
-5. **A1 — warp back to the reference frame** before aggregating, using the
+5. ~~**A1 — warp back to the reference frame** before aggregating, using the
    existing `CameraTracker`, so camera panning between sampled frames does not
-   corrupt the median.
+   corrupt the median.~~ **REVERSED 2026-07-26** — the ORB warp itself drifts on
+   this footage (~400px error at center), which is what corrupted the anchors.
+   No cross-frame warp is used; `CameraTracker` is no longer part of the
+   calibration path (it remains in the runtime homography stack, unchanged).
 6. **Static index→name mapping with empirical verification** — a fixed lookup
    from the model's vertex ordering to the 11 named landmarks, verified by
    overlaying mapped landmarks on a real test clip before trusting it.
 
 ## Architecture
+
+> **Superseded 2026-07-26:** the warp/median flow shown below was replaced by
+> single-best-frame selection. See the addendum for the implemented design; the
+> diagram here is retained as the original proposal.
 
 ```
 video ─► auto_calibrate.py (CLI)
@@ -135,6 +146,11 @@ way `detection.py` isolates the remote SDK.
 
 ## Testing
 
+> **Superseded 2026-07-26:** the warp/aggregate unit tests below were replaced
+> by `select_calibration_frame` tests (richest-frame selection, confidence
+> filtering, end-of-video stop, solvable output, <4 fails loudly). See the
+> addendum. The empirical-verification approach is unchanged.
+
 Pure logic is unit-tested with the model mocked; the model itself is verified
 empirically.
 
@@ -176,3 +192,45 @@ empirically.
 - **Exact model ID/schema** — confirmed from the notebook's constants during
   implementation; `COURT_MODEL_ID` and `LANDMARK_BY_VERTEX` are the two values
   that depend on it.
+
+---
+
+## Addendum — 2026-07-26: verification results & A1 reversal
+
+Empirical verification (Task 5) was run against `Tests/Test Videos/hudltest.mov`
+on Apple Silicon. Findings:
+
+1. **Local runtime fix (Apple Silicon).** `inference_models` wraps ONNX
+   preprocessing in `torch.cuda.stream(None)`, which torch 2.12 does not treat
+   as a no-op: `StreamContext.__init__` eagerly resolves the current device
+   index, dispatches to the MPS accelerator, and calls the nonexistent
+   `torch.mps.current_device()`, raising `AttributeError`. Fixed with a guarded
+   shim inside `court_keypoints._get_model` (`_ensure_mps_stream_compat`) that
+   defines the missing accessor (single MPS device, index 0). No effect on the
+   offline test path or on machines where the attribute exists.
+
+2. **Orientation verified correct.** The `LANDMARK_BY_VERTEX` mapping is not
+   mirrored/rotated: the two high-confidence anchors `center` (25,47) and
+   `left_sideline_half` (0,47) confirm the far/bench sideline is x=0 (top of
+   frame) and the near sideline is x=50 (bottom), matching `court_config`.
+
+3. **Decision A1 reversed → single best frame.** Warping detections from
+   several frames back to a reference frame via the ORB `CameraTracker` drifted
+   badly on this panning footage: the aggregated `center` anchor landed ~400px
+   from its true single-frame detection, producing a loose homography. This clip
+   confidently exposes ≥4 landmarks in individual frames whenever the camera
+   frames a basket, so a single frame needs no warp and calibrates more cleanly.
+
+   **New approach (implemented):** `select_calibration_frame` scans the sampled
+   frames and picks the one with the most landmarks above `min_confidence`; that
+   frame's landmarks become the anchors, and its index is recorded as
+   `reference_frame_index`. `_warp_keypoints`, `_aggregate`, and the
+   `CameraTracker` dependency were removed from `auto_calibrate.py`.
+
+4. **Known limitation (not a code defect).** On this camera setup the confident
+   landmarks cluster on the far half of the court (court-x 0–33); no confident
+   anchor lands near the near sideline (x=50), so the homography extrapolates
+   there and draws the near sideline too high. This is a model/footage
+   limitation. Possible future work: a keypoint model or footage that exposes
+   near-court lines, or per-frame homography at render time (the notebook's
+   approach) rather than one-time calibration.
