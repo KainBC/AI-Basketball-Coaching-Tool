@@ -45,6 +45,24 @@ class CourtKeypoint:
 _model = None
 
 
+def _ensure_mps_stream_compat() -> None:
+    """Work around a torch-on-Apple-Silicon incompatibility in the local runtime.
+
+    inference_models wraps ONNX preprocessing in `torch.cuda.stream(stream)`,
+    which is meant to be a no-op when `stream is None` (the CPU/MPS path, where
+    no CUDA stream is created). But torch 2.12's `StreamContext.__init__`
+    eagerly resolves the current device index, dispatching to the active
+    accelerator (MPS on Apple Silicon) and calling `torch.mps.current_device()`
+    — an attribute that torch build does not define, so `torch.cuda.stream(None)`
+    raises `AttributeError`. Providing the missing accessor (MPS has a single
+    device, index 0) lets `__init__` complete; with a None stream the context
+    body still runs nothing. No effect on machines where the attribute exists.
+    """
+    import torch  # lazy: only imported once we actually load the local model
+    if not hasattr(torch.mps, "current_device"):
+        torch.mps.current_device = lambda: 0
+
+
 def _get_model():
     global _model
     if _model is None:
@@ -52,6 +70,7 @@ def _get_model():
         if not api_key:
             raise EnvironmentError("ROBOFLOW_API_KEY environment variable is not set")
         from inference import get_model  # lazy: heavy import, only needed at runtime
+        _ensure_mps_stream_compat()
         _model = get_model(model_id=COURT_MODEL_ID, api_key=api_key)
     return _model
 
