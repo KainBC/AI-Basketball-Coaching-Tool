@@ -1,0 +1,41 @@
+{
+  "video": "hudltest.mov",
+  "reference_frame_index": 35,
+  "anchors": [
+    {
+      "landmark": "left_sideline_half",
+      "px": [
+        669.0,
+        374.0
+      ]
+    },
+    {
+      "landmark": "center",
+      "px": [
+        676.0,
+        556.0
+      ]
+    },
+    {
+      "landmark": "far_ft_left",
+      "px": [
+        1459.0,
+        459.0
+      ]
+    },
+    {
+      "landmark": "far_ft_right",
+      "px": [
+        1595.0,
+        598.0
+      ]
+    },
+    {
+      "landmark": "far_baseline_left",
+      "px": [
+        1803.0,
+        331.0
+      ]
+    }
+  ]
+}

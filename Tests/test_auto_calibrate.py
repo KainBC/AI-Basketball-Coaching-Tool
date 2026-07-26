@@ -4,60 +4,71 @@ import cv2
 import numpy as np
 import pytest
 from Backend.src.court_keypoints import CourtKeypoint
-from Backend.src.auto_calibrate import _warp_keypoints, _aggregate
-
-
-def test_warp_keypoints_translation():
-    # M translates current-frame pixels by (+10, +5) into reference space.
-    M = np.array([[1.0, 0.0, 10.0], [0.0, 1.0, 5.0], [0.0, 0.0, 1.0]])
-    kps = [CourtKeypoint("center", 100.0, 200.0, 0.9)]
-    out = _warp_keypoints(kps, M)
-    assert out[0].x == pytest.approx(110.0)
-    assert out[0].y == pytest.approx(205.0)
-    assert out[0].landmark == "center" and out[0].confidence == pytest.approx(0.9)
-
-
-def test_aggregate_median():
-    kps = [
-        CourtKeypoint("center", 10.0, 20.0, 0.9),
-        CourtKeypoint("center", 12.0, 24.0, 0.9),
-        CourtKeypoint("center", 14.0, 28.0, 0.9),
-    ]
-    agg = _aggregate(kps, min_confidence=0.5)
-    assert agg["center"] == (12.0, 24.0)  # component-wise median
-
-
-def test_aggregate_filters_low_confidence():
-    kps = [
-        CourtKeypoint("center", 10.0, 20.0, 0.9),
-        CourtKeypoint("center", 999.0, 999.0, 0.1),  # dropped
-    ]
-    agg = _aggregate(kps, min_confidence=0.5)
-    assert agg["center"] == (10.0, 20.0)
-
-
-def test_aggregate_warp_collapse():
-    # Keypoints seen in a panned frame + the warp back to reference collapse
-    # onto the same reference position.
-    M = np.array([[1.0, 0.0, -30.0], [0.0, 1.0, -15.0], [0.0, 0.0, 1.0]])
-    panned = [
-        CourtKeypoint("center", 130.0, 215.0, 0.9),
-        CourtKeypoint("center", 130.0, 215.0, 0.9),
-    ]
-    warped = _warp_keypoints(panned, M)
-    agg = _aggregate(warped, min_confidence=0.5)
-    assert agg["center"][0] == pytest.approx(100.0)
-    assert agg["center"][1] == pytest.approx(200.0)
-
-
 import Backend.src.auto_calibrate as ac
 from Backend.src.calibrate import load_calibration, solve_h_ref
 from Backend.src.court_config import COURT_LANDMARKS
 
 
-def test_build_anchors_output_is_solvable(monkeypatch, tmp_path):
-    # Fake a stationary camera (identity warp) with 5 detected landmarks whose
-    # pixel positions come from a known homography, so solve_h_ref recovers it.
+def test_selects_frame_with_most_high_conf_landmarks(monkeypatch):
+    # _read_frame returns the index itself as a stand-in "frame"; detect maps
+    # the index -> a landmark set so we can assert the richest frame wins.
+    monkeypatch.setattr(ac, "_read_frame", lambda path, idx, required=True: idx)
+
+    def fake_detect(frame_idx):
+        # sampled indices with start=0, stride=2, num=5 -> 0, 2, 4, 6, 8
+        if frame_idx == 4:
+            names = ["near_baseline_left", "near_baseline_right",
+                     "far_baseline_left", "far_baseline_right", "center"]
+        else:
+            names = ["center", "left_sideline_half"]
+        return [CourtKeypoint(n, float(i), float(i), 0.9) for i, n in enumerate(names)]
+
+    monkeypatch.setattr(ac, "detect_court_keypoints", fake_detect)
+
+    idx, anchors = ac.select_calibration_frame(
+        "x.mov", start_frame=0, num_frames=5, stride=2, min_confidence=0.5)
+    assert idx == 4
+    assert len(anchors) == 5
+
+
+def test_select_filters_low_confidence(monkeypatch):
+    monkeypatch.setattr(ac, "_read_frame", lambda path, idx, required=True: idx)
+    monkeypatch.setattr(ac, "detect_court_keypoints", lambda f: [
+        CourtKeypoint("center", 10.0, 20.0, 0.9),
+        CourtKeypoint("far_baseline_left", 999.0, 999.0, 0.1),  # dropped
+    ])
+    idx, anchors = ac.select_calibration_frame(
+        "x.mov", start_frame=0, num_frames=1, stride=1, min_confidence=0.5)
+    assert anchors == {"center": (10.0, 20.0)}
+
+
+def test_select_stops_at_end_of_video(monkeypatch):
+    # _read_frame returns None past index 2 (EOF); selection must not crash and
+    # picks the best among the readable frames.
+    def read(path, idx, required=True):
+        if idx > 2:
+            if required:
+                raise RuntimeError("eof")
+            return None
+        return idx
+
+    monkeypatch.setattr(ac, "_read_frame", read)
+
+    def detect(f):
+        names = (["center", "far_baseline_left", "far_ft_left", "far_ft_right"]
+                 if f == 2 else ["center"])
+        return [CourtKeypoint(n, 0.0, 0.0, 0.9) for n in names]
+
+    monkeypatch.setattr(ac, "detect_court_keypoints", detect)
+
+    idx, anchors = ac.select_calibration_frame(
+        "x.mov", start_frame=0, num_frames=10, stride=2, min_confidence=0.5)
+    assert idx == 2 and len(anchors) == 4
+
+
+def test_select_output_is_solvable(monkeypatch, tmp_path):
+    # The selected frame shows 5 landmarks whose pixel positions come from a
+    # known homography; the written config must round-trip through solve_h_ref.
     H = np.array([[0.05, 0.001, -2.0], [0.002, 0.04, -1.0], [0.0, 0.0, 1.0]])
     Hinv = np.linalg.inv(H)
     names = ["near_baseline_left", "near_baseline_right", "far_baseline_left",
@@ -69,22 +80,18 @@ def test_build_anchors_output_is_solvable(monkeypatch, tmp_path):
         return float(v[0] / v[2]), float(v[1] / v[2])
 
     detected = [CourtKeypoint(n, *_px(n), 0.9) for n in names]
+    monkeypatch.setattr(ac, "_read_frame", lambda path, idx, required=True: idx)
+    monkeypatch.setattr(ac, "detect_court_keypoints", lambda f: list(detected))
 
-    monkeypatch.setattr(ac, "_read_frame",
-                        lambda path, idx, required=True: np.zeros((720, 1280, 3), np.uint8))
-    monkeypatch.setattr(ac, "detect_court_keypoints", lambda frame: list(detected))
-
-    class _IdentityTracker:
-        def __init__(self, ref_gray): pass
-        def track(self, gray): return np.eye(3)
-
-    monkeypatch.setattr(ac, "CameraTracker", _IdentityTracker)
-
-    anchors = ac.build_anchors("x.mov", 0, num_frames=3, stride=2, min_confidence=0.5)
+    idx, anchors = ac.select_calibration_frame(
+        "x.mov", start_frame=7, num_frames=1, stride=1, min_confidence=0.5)
+    assert idx == 7
     assert set(anchors.keys()) == set(names)
 
     out = tmp_path / "cfg.json"
-    cfg = ac.write_config(str(out), "x.mov", 0, anchors)
+    cfg = ac.write_config(str(out), "x.mov", idx, anchors)
+    assert cfg["reference_frame_index"] == 7
+
     loaded = load_calibration(str(out))
     H_ref = solve_h_ref(loaded["anchors"])
     for name in names:
@@ -94,18 +101,11 @@ def test_build_anchors_output_is_solvable(monkeypatch, tmp_path):
         assert abs(court[0] - exp[0]) < 0.5 and abs(court[1] - exp[1]) < 0.5
 
 
-def test_build_anchors_too_few_raises(monkeypatch):
-    monkeypatch.setattr(ac, "_read_frame",
-                        lambda path, idx, required=True: np.zeros((720, 1280, 3), np.uint8))
+def test_select_too_few_raises(monkeypatch):
+    monkeypatch.setattr(ac, "_read_frame", lambda path, idx, required=True: idx)
     monkeypatch.setattr(ac, "detect_court_keypoints",
-                        lambda frame: [CourtKeypoint("center", 1.0, 2.0, 0.9)])
-
-    class _IdentityTracker:
-        def __init__(self, ref_gray): pass
-        def track(self, gray): return np.eye(3)
-
-    monkeypatch.setattr(ac, "CameraTracker", _IdentityTracker)
-
-    anchors = ac.build_anchors("x.mov", 0, num_frames=2, stride=1, min_confidence=0.5)
+                        lambda f: [CourtKeypoint("center", 1.0, 2.0, 0.9)])
+    idx, anchors = ac.select_calibration_frame(
+        "x.mov", start_frame=0, num_frames=2, stride=1, min_confidence=0.5)
     with pytest.raises(SystemExit):
-        ac.write_config("unused.json", "x.mov", 0, anchors)
+        ac.write_config("unused.json", "x.mov", idx, anchors)
