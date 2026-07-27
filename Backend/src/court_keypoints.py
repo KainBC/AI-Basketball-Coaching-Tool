@@ -11,7 +11,8 @@ import supervision as sv
 COURT_MODEL_ID = "basketball-court-detection-2/14"
 
 # Confidence handed to the model's infer(). Intentionally low so borderline
-# keypoints survive to aggregation, where auto_calibrate applies the real gate.
+# keypoints survive to selection, where auto_calibrate applies the real gate
+# (its --min-confidence filter in select_calibration_frame).
 DETECTION_CONFIDENCE = 0.3
 
 # The model emits an ordered, fixed set of court vertices, index-aligned with the
