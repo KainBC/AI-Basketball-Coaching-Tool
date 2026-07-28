@@ -26,6 +26,7 @@ from Backend.src.homography import HomographyEstimator, COURT_WIDTH_FT, COURT_LE
 INPUT_PATH   = "Tests/Test Videos/hudltest.mov"
 OUTPUT_PATH  = "Tests/Test Outputs/homography_animation.mp4"
 DEBUG_PATH   = "Tests/Test Outputs/homography_debug_frame.jpg"  # first frame diagnostic
+CALIB_PATH   = "Backend/calibrations/hudltest.json"  # auto-calibration (see auto_calibrate.py)
 
 # Court canvas at 8 px/ft with 20 px padding
 COURT_SCALE = 8
@@ -161,7 +162,7 @@ def main() -> None:
 
     tracker    = PlayerTracker(frame_rate=fps)
     classifier = TeamClassifier()
-    estimator  = HomographyEstimator()
+    estimator  = HomographyEstimator.from_config(CALIB_PATH, INPUT_PATH)
     team_of: dict[int, int] = {}
     inside_frames:  dict[int, int] = {}
     outside_frames: dict[int, int] = {}

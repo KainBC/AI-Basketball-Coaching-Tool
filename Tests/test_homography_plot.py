@@ -29,6 +29,7 @@ from Backend.src.homography import HomographyEstimator, COURT_WIDTH_FT, COURT_LE
 
 INPUT_PATH  = "Tests/Test Videos/hudltest.mov"
 OUTPUT_PATH = "Tests/Test Outputs/homography_court_positions.png"
+CALIB_PATH  = "Backend/calibrations/hudltest.json"  # auto-calibration (see auto_calibrate.py)
 
 TEAM_COLORS   = {0: "#2979ff", 1: "#f44336"}
 UNKNOWN_COLOR = "#888888"
@@ -95,7 +96,7 @@ def main() -> None:
 
     tracker    = PlayerTracker(frame_rate=fps)
     classifier = TeamClassifier()
-    estimator  = HomographyEstimator()
+    estimator  = HomographyEstimator.from_config(CALIB_PATH, INPUT_PATH)
 
     # positions[tracker_id] = [(x_ft, y_ft), ...]
     positions: dict[int, list[tuple[float, float]]] = {}
