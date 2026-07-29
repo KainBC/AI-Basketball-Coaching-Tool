@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 import supervision as sv
 
+from Backend.src.court_config import COURT_VERTICES
+
 # Court-keypoint detection model (Roboflow), run LOCALLY via inference.get_model.
 # Weights download once; needs ROBOFLOW_API_KEY. From the Roboflow basketball notebook.
 COURT_MODEL_ID = "basketball-court-detection-2/14"
@@ -107,3 +109,47 @@ def detect_court_keypoints(frame: np.ndarray) -> list[CourtKeypoint]:
     if key_points.confidence is None or len(key_points.xy) == 0:
         return []
     return _vertices_to_keypoints(key_points.xy[0], key_points.confidence[0])
+
+
+@dataclass(frozen=True)
+class CourtVertex:
+    court_x: float
+    court_y: float
+    px: float
+    py: float
+    confidence: float
+
+
+def _vertices_to_court_vertices(xy: np.ndarray, confidence: np.ndarray) -> list[CourtVertex]:
+    """Pair each in-bounds model vertex with its COURT_VERTICES coordinate.
+
+    xy: shape (N, 2) pixel coords; confidence: shape (N,). Emits one CourtVertex
+    per vertex index within bounds of both arrays. No confidence filtering here.
+    """
+    vertices: list[CourtVertex] = []
+    n = len(xy)
+    for idx, (cx, cy) in enumerate(COURT_VERTICES):
+        if idx >= n:
+            continue
+        vertices.append(CourtVertex(
+            court_x=cx,
+            court_y=cy,
+            px=float(xy[idx][0]),
+            py=float(xy[idx][1]),
+            confidence=float(confidence[idx]),
+        ))
+    return vertices
+
+
+def detect_court_vertices(frame: np.ndarray) -> list[CourtVertex]:
+    """Run the local court-keypoint model on one BGR frame -> all court vertices.
+
+    Returns [] when the model detects nothing. Confidence filtering is the
+    caller's responsibility (KeypointHomographyEstimator gates on it).
+    """
+    model = _get_model()
+    result = model.infer(frame, confidence=DETECTION_CONFIDENCE)[0]
+    key_points = sv.KeyPoints.from_inference(result)
+    if key_points.confidence is None or len(key_points.xy) == 0:
+        return []
+    return _vertices_to_court_vertices(key_points.xy[0], key_points.confidence[0])
