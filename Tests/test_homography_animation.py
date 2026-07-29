@@ -22,6 +22,11 @@ from Backend.src.detection import detect_players
 from Backend.src.tracking import PlayerTracker
 from Backend.src.team_classifier import TeamClassifier
 from Backend.src.homography import HomographyEstimator, COURT_WIDTH_FT, COURT_LENGTH_FT
+from Backend.src.keypoint_homography import KeypointHomographyEstimator
+
+# True  -> per-frame keypoint homography (no calibration file needed)
+# False -> calibration-based estimator (Backend/calibrations/hudltest.json)
+USE_KEYPOINT_HOMOGRAPHY = True
 
 INPUT_PATH   = "Tests/Test Videos/hudltest.mov"
 OUTPUT_PATH  = "Tests/Test Outputs/homography_animation.mp4"
@@ -162,7 +167,8 @@ def main() -> None:
 
     tracker    = PlayerTracker(frame_rate=fps)
     classifier = TeamClassifier()
-    estimator  = HomographyEstimator.from_config(CALIB_PATH, INPUT_PATH)
+    estimator  = (KeypointHomographyEstimator() if USE_KEYPOINT_HOMOGRAPHY
+                  else HomographyEstimator.from_config(CALIB_PATH, INPUT_PATH))
     team_of: dict[int, int] = {}
     inside_frames:  dict[int, int] = {}
     outside_frames: dict[int, int] = {}
