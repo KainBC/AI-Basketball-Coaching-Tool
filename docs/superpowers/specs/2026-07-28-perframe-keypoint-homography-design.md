@@ -182,3 +182,33 @@ both estimators available so the comparison is one line.
 - **Fit jitter.** Independent per-frame fits can make the court outline jitter
   frame-to-frame. Not smoothed here (rendering already smooths player paths);
   note it if the validation overlay looks unstable.
+
+---
+
+## Addendum — 2026-07-28: validation result (Task 5)
+
+Ran the per-frame estimator on `hudltest.mov` (461 frames) and A/B'd against the
+calibration+ORB path. **The per-frame approach is a net regression on this
+footage**, for a data reason the feature cannot overcome alone:
+
+- **H updated on only 70/461 frames (~15%).** A homography needs ≥4 points, but
+  the court model confidently exposes ≥4 vertices in only ~15% of frames — most
+  of the clip it sees ~3 (the far-key trio). The estimator is accurate on the 70
+  frames where it fires.
+- **No motion compensation in the gaps.** For the other ~85% it reuses the last
+  good H unchanged (`H_age` climbing to 348), so as the camera pans the stale H
+  maps players to increasingly wrong court positions (e.g. frame 250, `H_age=118`:
+  dots pushed to a baseline while players are at center court). The calibration
+  path avoids this because `CameraTracker` (ORB) re-warps its reference H every
+  frame.
+
+**Conclusion:** the estimator is correct and merge-ready (additive, behind
+`USE_KEYPOINT_HOMOGRAPHY`, review-clean, provably accurate when ≥4 vertices are
+present), but per-frame-keypoint-alone does not beat calibration+ORB here.
+
+**Recommended next step — hybrid estimator:** compute the homography from
+keypoints when ≥4 confident vertices are present; otherwise ORB-compensate the
+last keypoint-derived H via `CameraTracker` (the same motion model the
+calibration path already uses). That combines per-frame accuracy when available
+with live motion compensation in the gaps. Beyond that, a custom-trained court
+model (more confident vertices per frame) remains the higher-ceiling data fix.
