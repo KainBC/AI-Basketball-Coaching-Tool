@@ -28,4 +28,15 @@ describe("ProcessingCard", () => {
     render(<ProcessingCard status="uploading" errorMessage={null} gameId="g1" apiUrl="http://localhost:8000" token="tok" />);
     expect(screen.getByText(/uploading/i)).toBeInTheDocument();
   });
+
+  it("shows a determinate progress bar when processing with progress", () => {
+    render(<ProcessingCard status="processing" errorMessage={null} gameId="g1" apiUrl="http://localhost:8000" token="tok" progress={0.42} />);
+    expect(screen.getByText("42%")).toBeInTheDocument();
+    expect(screen.getByTestId("progress-fill")).toHaveStyle({ width: "42%" });
+  });
+
+  it("shows spinner (no percent) when processing without progress", () => {
+    render(<ProcessingCard status="processing" errorMessage={null} gameId="g1" apiUrl="http://localhost:8000" token="tok" progress={null} />);
+    expect(screen.queryByTestId("progress-fill")).not.toBeInTheDocument();
+  });
 });

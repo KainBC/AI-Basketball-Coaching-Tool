@@ -42,6 +42,7 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
         gameId={game.id}
         apiUrl={API_URL}
         token={token}
+        progress={game.progress}
       />
     );
   }

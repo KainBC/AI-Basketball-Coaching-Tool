@@ -20,6 +20,7 @@ export interface Game {
   source_video_key: string | null;
   output_video_key: string | null;
   duration_seconds: number | null;
+  progress: number | null;
   error_message: string | null;
   recorded_at: string | null;
   created_at: string;
