@@ -90,3 +90,36 @@ def test_process_game_exits_cleanly_when_game_not_found():
     with patch("Backend.worker.tasks.SessionLocal", return_value=TestSession()):
         from Backend.worker.tasks import process_game
         process_game("nonexistent-id")  # must not raise
+
+
+def test_process_game_end_to_end_stores_real_output(game, synthetic_video, mock_detection):
+    # End-to-end with fakes: R2 download drops the synthetic clip, the REAL
+    # run_pipeline processes it (detection mocked), and R2 upload captures the
+    # stored output. Proves download -> process -> store wiring with the real
+    # pipeline + KeypointHomographyEstimator.
+    import shutil
+    captured: dict = {}
+
+    def fake_download(key, dest):
+        shutil.copy(synthetic_video, dest)
+
+    def fake_upload(src, key):
+        captured["key"] = key
+        captured["size"] = os.path.getsize(src)
+
+    with (
+        patch("Backend.worker.tasks.download_from_r2", side_effect=fake_download),
+        patch("Backend.worker.tasks.upload_to_r2", side_effect=fake_upload),
+        patch("Backend.worker.tasks.SessionLocal", return_value=TestSession()),
+    ):
+        from Backend.worker.tasks import process_game
+        process_game(game.id)
+
+    db = TestSession()
+    updated = db.query(Game).filter(Game.id == game.id).first()
+    db.close()
+
+    assert updated.status == GameStatus.ready
+    assert updated.output_video_key == f"outputs/{game.id}/animation.mp4"
+    assert captured["key"] == f"outputs/{game.id}/animation.mp4"
+    assert captured["size"] > 0
