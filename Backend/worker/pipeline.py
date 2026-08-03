@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 import cv2
 import numpy as np
 
@@ -82,7 +84,11 @@ def _annotate(frame: np.ndarray, tracked, team_of: dict) -> np.ndarray:
     return out
 
 
-def run_pipeline(input_path: str, output_path: str) -> None:
+def run_pipeline(
+    input_path: str,
+    output_path: str,
+    progress_callback: "Callable[[float], None] | None" = None,
+) -> None:
     """Process a basketball game video and write the top-down side-by-side animation.
 
     Requires ROBOFLOW_API_KEY in the environment.
@@ -94,6 +100,7 @@ def run_pipeline(input_path: str, output_path: str) -> None:
     fw  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     fh  = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS)
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
     scale   = fh / _CH
     panel_w = int(_CW * scale)
@@ -116,6 +123,7 @@ def run_pipeline(input_path: str, output_path: str) -> None:
     outside_frames: dict[int, int] = {}
     excluded_ids:   set[int] = set()
 
+    frame_idx = 0
     while True:
         ok, frame = cap.read()
         if not ok:
@@ -155,6 +163,10 @@ def run_pipeline(input_path: str, output_path: str) -> None:
         court_panel = _draw_court(world_pts, estimator.H_age)
         court_panel = cv2.resize(court_panel, (panel_w, fh), interpolation=cv2.INTER_LINEAR)
         writer.write(np.hstack([cam_panel, court_panel]))
+
+        frame_idx += 1
+        if progress_callback is not None and total > 0:
+            progress_callback(min(frame_idx / total, 1.0))
 
     cap.release()
     writer.release()

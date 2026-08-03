@@ -24,3 +24,16 @@ def test_run_pipeline_produces_output(synthetic_video, mock_detection, tmp_path)
     frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     cap.release()
     assert frames > 0
+
+
+def test_run_pipeline_reports_progress(synthetic_video, mock_detection, tmp_path):
+    from Backend.worker.pipeline import run_pipeline
+
+    calls: list[float] = []
+    out = tmp_path / "out.mp4"
+    run_pipeline(synthetic_video, str(out), progress_callback=calls.append)
+
+    assert calls, "progress_callback was never called"
+    assert all(0.0 <= f <= 1.0 for f in calls)
+    assert calls == sorted(calls)          # monotonically non-decreasing
+    assert calls[-1] >= 0.8                # reaches (near) completion
