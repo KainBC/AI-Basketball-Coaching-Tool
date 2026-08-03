@@ -59,6 +59,7 @@ class Game(Base):
     source_video_key = Column(String, nullable=True)
     output_video_key = Column(String, nullable=True)
     duration_seconds = Column(Float, nullable=True)
+    progress = Column(Float, nullable=True)
     error_message = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
