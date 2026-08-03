@@ -6,7 +6,8 @@ import numpy as np
 from Backend.src.detection import detect_players
 from Backend.src.tracking import PlayerTracker
 from Backend.src.team_classifier import TeamClassifier
-from Backend.src.homography import HomographyEstimator, COURT_WIDTH_FT, COURT_LENGTH_FT
+from Backend.src.homography import COURT_WIDTH_FT, COURT_LENGTH_FT
+from Backend.src.keypoint_homography import KeypointHomographyEstimator
 
 # Court canvas constants (8 px/ft, 20 px padding)
 _SCALE = 8
@@ -106,7 +107,10 @@ def run_pipeline(input_path: str, output_path: str) -> None:
 
     tracker    = PlayerTracker(frame_rate=fps)
     classifier = TeamClassifier()
-    estimator  = HomographyEstimator()
+    # Automatic per-frame homography from court keypoints — no calibration file,
+    # so it works on arbitrary uploaded videos. Interface-compatible with the
+    # old HomographyEstimator (update / has_homography / transform / H_age).
+    estimator  = KeypointHomographyEstimator()
     team_of: dict[int, int] = {}
     inside_frames:  dict[int, int] = {}
     outside_frames: dict[int, int] = {}
