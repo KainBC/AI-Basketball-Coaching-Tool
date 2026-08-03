@@ -10,14 +10,33 @@ interface Props {
   gameId: string;
 }
 
+// Max tolerated drift (seconds) between the two players before we re-sync the
+// follower. Small enough to look synced, large enough to avoid constant
+// micro-seeks that would stutter playback.
+const SYNC_THRESHOLD = 0.3;
+
+export function driftsBeyond(a: number, b: number, threshold = SYNC_THRESHOLD): boolean {
+  return Math.abs(a - b) > threshold;
+}
+
 export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
   const { currentTime, playing, seek, setCurrentTime, togglePlay, setPlaying } = usePlayerStore();
   const sourceRef = useRef<ReactPlayer>(null);
   const courtRef = useRef<ReactPlayer>(null);
   const isSeeking = useRef(false);
 
-  const onProgress = useCallback(({ playedSeconds }: { playedSeconds: number }) => {
-    if (!isSeeking.current) setCurrentTime(playedSeconds);
+  // The source (camera) player is the single master: it drives currentTime and
+  // continuously re-syncs the court player. Two independent <video> elements
+  // drift during playback, so we correct on every progress tick, not just on
+  // explicit seeks. The court player has no onProgress so it never fights the
+  // master for currentTime.
+  const onSourceProgress = useCallback(({ playedSeconds }: { playedSeconds: number }) => {
+    if (isSeeking.current) return;
+    setCurrentTime(playedSeconds);
+    const courtTime = courtRef.current?.getCurrentTime?.();
+    if (typeof courtTime === "number" && driftsBeyond(courtTime, playedSeconds)) {
+      courtRef.current?.seekTo(playedSeconds, "seconds");
+    }
   }, [setCurrentTime]);
 
   const handleSeek = useCallback((t: number) => {
@@ -31,14 +50,14 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
 
   const sharedProps = {
     width: "100%", height: "100%", controls: false, playing,
-    onProgress, onEnded: () => setPlaying(false), progressInterval: 250,
+    onEnded: () => setPlaying(false), progressInterval: 250,
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="relative aspect-video bg-black rounded-xl overflow-hidden border border-border">
-          <ReactPlayer ref={sourceRef} url={sourceUrl} data-testid="camera-player" {...sharedProps} />
+          <ReactPlayer ref={sourceRef} url={sourceUrl} data-testid="camera-player" onProgress={onSourceProgress} {...sharedProps} />
           <div className="absolute top-2 left-2 text-xs bg-black/60 text-text px-2 py-0.5 rounded">Camera</div>
         </div>
         <div className="relative aspect-video bg-black rounded-xl overflow-hidden border border-border">

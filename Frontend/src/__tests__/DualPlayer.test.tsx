@@ -12,7 +12,20 @@ vi.mock("react-player", () => ({
 // ClipBar uses Clerk + React Query — mock it to isolate DualPlayer.
 vi.mock("@/components/games/ClipBar", () => ({ default: () => <div data-testid="clip-bar" /> }));
 
-import DualPlayer from "@/components/games/DualPlayer";
+import DualPlayer, { driftsBeyond } from "@/components/games/DualPlayer";
+
+describe("driftsBeyond", () => {
+  it("is false within the sync threshold", () => {
+    expect(driftsBeyond(5.0, 5.2)).toBe(false); // 0.2s
+    expect(driftsBeyond(5.0, 5.0)).toBe(false);
+    expect(driftsBeyond(5.0, 5.3)).toBe(false); // exactly at 0.3 threshold, not beyond
+  });
+
+  it("is true when drift exceeds the threshold", () => {
+    expect(driftsBeyond(5.0, 5.5)).toBe(true); // 0.5s
+    expect(driftsBeyond(10.0, 2.0)).toBe(true);
+  });
+});
 
 describe("DualPlayer", () => {
   beforeEach(() => usePlayerStore.setState({ playing: false, currentTime: 0 }));
