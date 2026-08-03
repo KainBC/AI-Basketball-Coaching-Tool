@@ -11,6 +11,7 @@ const baseGame: Game = {
   source_video_key: "uploads/raw/g.mov",
   output_video_key: "outputs/g1/animation.mp4",
   duration_seconds: 720,
+  progress: null,
   error_message: null,
   recorded_at: null,
   created_at: "2026-06-20T10:00:00Z",
