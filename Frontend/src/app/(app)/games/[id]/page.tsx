@@ -23,10 +23,20 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
     refetchInterval: (q) => (q.state.data?.status === "ready" ? false : 5000),
   });
 
+  // Fetch the presigned playback URLs ONCE and keep them stable for the session.
+  // Each fetch mints a new signed URL; if the URL prop changes, react-player
+  // reloads the <video> and rewinds to 0 (e.g. on window refocus). Disabling
+  // refetches keeps the URL — and thus playback position — stable. Presigned
+  // URLs are valid for 1h, which covers a viewing session.
   const { data: urls } = useQuery({
     queryKey: ["playback", params.id],
     queryFn: async () => getPlaybackUrls((await getToken()) ?? "", params.id),
     enabled: game?.status === "ready",
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
 
   if (isLoading || !game) {
