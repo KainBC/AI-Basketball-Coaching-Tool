@@ -10,6 +10,11 @@ from Backend.api.database import SessionLocal
 from Backend.api.models import Game, GameStatus
 
 
+def _should_write_progress(fraction: float, last_written: float, step: float = 0.01) -> bool:
+    """Write progress only on completion or after a >= step increase."""
+    return fraction >= 1.0 or (fraction - last_written) >= step
+
+
 @celery_app.task(name="worker.process_game")
 def process_game(game_id: str) -> None:
     """Download, process, and upload a basketball game video."""
@@ -23,6 +28,7 @@ def process_game(game_id: str) -> None:
             return
 
         game.status = GameStatus.processing
+        game.progress = 0.0
         db.commit()
 
         # Download source video from R2
@@ -32,10 +38,22 @@ def process_game(game_id: str) -> None:
             input_path = f.name
         download_from_r2(game.source_video_key, input_path)
 
-        # Process
+        # Process (report progress into the DB, throttled to >= 1% steps)
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
             output_path = f.name
-        run_pipeline(input_path, output_path)
+
+        last = {"v": -1.0}
+
+        def on_progress(fraction: float) -> None:
+            if not _should_write_progress(fraction, last["v"]):
+                return
+            last["v"] = fraction
+            g = db.query(Game).filter(Game.id == game_id).first()
+            if g is not None:
+                g.progress = fraction
+                db.commit()
+
+        run_pipeline(input_path, output_path, progress_callback=on_progress)
 
         # Upload output
         output_key = f"outputs/{game_id}/animation.mp4"
@@ -44,6 +62,7 @@ def process_game(game_id: str) -> None:
         # Mark ready
         game = db.query(Game).filter(Game.id == game_id).first()
         game.output_video_key = output_key
+        game.progress = 1.0
         game.status = GameStatus.ready
         db.commit()
 

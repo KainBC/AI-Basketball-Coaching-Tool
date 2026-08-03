@@ -123,3 +123,30 @@ def test_process_game_end_to_end_stores_real_output(game, synthetic_video, mock_
     assert updated.output_video_key == f"outputs/{game.id}/animation.mp4"
     assert captured["key"] == f"outputs/{game.id}/animation.mp4"
     assert captured["size"] > 0
+
+
+def test_should_write_progress_throttles():
+    from Backend.worker.tasks import _should_write_progress
+    assert _should_write_progress(0.02, 0.0) is True      # >= 1% step
+    assert _should_write_progress(0.005, 0.0) is False     # < 1% step
+    assert _should_write_progress(1.0, 0.999) is True      # always write completion
+
+
+def test_process_game_sets_progress_to_one(game, synthetic_video, mock_detection):
+    import shutil
+
+    def fake_download(key, dest):
+        shutil.copy(synthetic_video, dest)
+
+    with (
+        patch("Backend.worker.tasks.download_from_r2", side_effect=fake_download),
+        patch("Backend.worker.tasks.upload_to_r2"),
+        patch("Backend.worker.tasks.SessionLocal", return_value=TestSession()),
+    ):
+        from Backend.worker.tasks import process_game
+        process_game(game.id)
+
+    db = TestSession()
+    updated = db.query(Game).filter(Game.id == game.id).first()
+    db.close()
+    assert updated.progress == 1.0
