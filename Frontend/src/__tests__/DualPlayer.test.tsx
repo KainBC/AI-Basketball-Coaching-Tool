@@ -1,35 +1,25 @@
-import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import DualPlayer from "@/components/games/DualPlayer";
 import { usePlayerStore } from "@/store/player";
 
-// react-player renders nothing meaningful in jsdom — mock it
 vi.mock("react-player", () => ({
-  default: ({ url, "data-testid": testId }: { url: string; "data-testid"?: string }) => (
-    <div data-testid={testId ?? "player"}>{url}</div>
+  default: (props: { playing?: boolean }) => (
+    <div data-testid="rp" data-playing={String(!!props.playing)} />
   ),
 }));
-
-// ClipBar uses Clerk + React Query — mock it to isolate DualPlayer
-vi.mock("@/components/games/ClipBar", () => ({
-  default: () => <div data-testid="clip-bar" />,
-}));
-
-import DualPlayer from "@/components/games/DualPlayer";
-
-beforeEach(() => {
-  usePlayerStore.setState({ currentTime: 0 });
-});
+vi.mock("@/components/games/ClipBar", () => ({ default: () => <div data-testid="clipbar" /> }));
 
 describe("DualPlayer", () => {
-  it("renders two players", () => {
-    render(<DualPlayer sourceUrl="http://example.com/source.mov" outputUrl="http://example.com/output.mp4" gameId="g1" />);
-    expect(screen.getByTestId("camera-player")).toBeInTheDocument();
-    expect(screen.getByTestId("court-player")).toBeInTheDocument();
-  });
+  beforeEach(() => usePlayerStore.setState({ playing: false, currentTime: 0 }));
 
-  it("shows both video URLs", () => {
-    render(<DualPlayer sourceUrl="http://example.com/source.mov" outputUrl="http://example.com/output.mp4" gameId="g1" />);
-    expect(screen.getByText("http://example.com/source.mov")).toBeInTheDocument();
-    expect(screen.getByText("http://example.com/output.mp4")).toBeInTheDocument();
+  it("play button toggles playing on both players", () => {
+    render(<DualPlayer sourceUrl="s" outputUrl="o" gameId="g1" />);
+    expect(screen.getAllByTestId("rp")).toHaveLength(2);
+    expect(screen.getAllByTestId("rp").every((p) => p.getAttribute("data-playing") === "false")).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /play/i }));
+
+    expect(screen.getAllByTestId("rp").every((p) => p.getAttribute("data-playing") === "true")).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
-  const { currentTime, seek, setCurrentTime } = usePlayerStore();
+  const { currentTime, playing, seek, setCurrentTime, togglePlay, setPlaying } = usePlayerStore();
   const sourceRef = useRef<ReactPlayer>(null);
   const courtRef = useRef<ReactPlayer>(null);
   const isSeeking = useRef(false);
@@ -29,7 +29,10 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
     setTimeout(() => { isSeeking.current = false; }, 300);
   }, [seek]);
 
-  const sharedProps = { width: "100%", height: "100%", controls: false, onProgress, progressInterval: 250 };
+  const sharedProps = {
+    width: "100%", height: "100%", controls: false, playing,
+    onProgress, onEnded: () => setPlaying(false), progressInterval: 250,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -45,6 +48,14 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
       </div>
 
       <div className="flex items-center gap-4">
+        <button
+          onClick={togglePlay}
+          className="flex flex-col items-center text-muted hover:text-accent transition-colors"
+          aria-label={playing ? "Pause" : "Play"}
+        >
+          <span className="text-xl">{playing ? "❚❚" : "►"}</span>
+          <span className="text-[10px]">{playing ? "Pause" : "Play"}</span>
+        </button>
         <button
           onClick={() => handleSeek(currentTime - 10)}
           className="flex flex-col items-center text-muted hover:text-accent transition-colors"
