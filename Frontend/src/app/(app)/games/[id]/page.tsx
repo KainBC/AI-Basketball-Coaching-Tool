@@ -6,6 +6,7 @@ import { getGame, getPlaybackUrls } from "@/lib/api";
 import ProcessingCard from "@/components/games/ProcessingCard";
 import DualPlayer from "@/components/games/DualPlayer";
 import PageHeader from "@/components/layout/PageHeader";
+import DeleteVideoButton from "@/components/games/DeleteVideoButton";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -46,14 +47,19 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
   if (game.status !== "ready") {
     if (!token) return <div className="text-muted">Loading…</div>;
     return (
-      <ProcessingCard
-        status={game.status as "uploading" | "processing" | "failed"}
-        errorMessage={game.error_message}
-        gameId={game.id}
-        apiUrl={API_URL}
-        token={token}
-        progress={game.progress}
-      />
+      <div>
+        <div className="flex justify-end mb-3">
+          <DeleteVideoButton gameId={game.id} />
+        </div>
+        <ProcessingCard
+          status={game.status as "uploading" | "processing" | "failed"}
+          errorMessage={game.error_message}
+          gameId={game.id}
+          apiUrl={API_URL}
+          token={token}
+          progress={game.progress}
+        />
+      </div>
     );
   }
 
@@ -61,7 +67,10 @@ export default function GameDetailPage({ params }: { params: { id: string } }) {
 
   return (
     <div>
-      <PageHeader title={game.title} />
+      <div className="flex items-center justify-between">
+        <PageHeader title={game.title} />
+        <DeleteVideoButton gameId={game.id} />
+      </div>
       <DualPlayer
         sourceUrl={urls.source_url ?? ""}
         outputUrl={urls.output_url}
