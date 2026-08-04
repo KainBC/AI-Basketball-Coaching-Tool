@@ -26,3 +26,8 @@ def generate_presigned_upload_url(filename: str) -> tuple[str, str]:
         ExpiresIn=3600,
     )
     return url, key
+
+
+def delete_from_r2(key: str) -> None:
+    """Delete an object from R2. Raises on failure (callers may treat as best-effort)."""
+    _client().delete_object(Bucket=os.environ["R2_BUCKET_NAME"], Key=key)
