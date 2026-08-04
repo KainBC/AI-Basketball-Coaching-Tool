@@ -3,16 +3,16 @@ from __future__ import annotations
 import asyncio
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from Backend.api.auth import verify_token
 from Backend.api.database import get_db
-from Backend.api.deps import get_current_team_member
+from Backend.api.deps import get_current_team_member, require_admin
 from Backend.api.models import Game, GameStatus, TeamMember
 from Backend.api.schemas import GameCreate, GameOut, UploadUrlOut
-from Backend.api.r2 import generate_presigned_upload_url
+from Backend.api.r2 import generate_presigned_upload_url, delete_from_r2
 from Backend.worker.tasks import process_game
 
 def _r2_client():
@@ -89,6 +89,30 @@ def get_game(
             detail={"error": "Game not found", "code": "GAME_NOT_FOUND"},
         )
     return game
+
+
+@router.delete("/{game_id}", status_code=204)
+def delete_game(
+    game_id: str,
+    admin: TeamMember = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    game = db.query(Game).filter(Game.id == game_id).first()
+    if game is None or game.team_id != admin.team_id:
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "Game not found", "code": "GAME_NOT_FOUND"},
+        )
+    # Best-effort R2 cleanup — never fail the delete on a storage error.
+    for key in (game.source_video_key, game.output_video_key):
+        if key:
+            try:
+                delete_from_r2(key)
+            except Exception:
+                pass
+    db.delete(game)  # cascades clips + comments
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.websocket("/{game_id}/status")
