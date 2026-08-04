@@ -23,7 +23,7 @@ describe("deleteGame / apiFetch 204", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { deleteGame } = await import("@/lib/api");
     await deleteGame("tok", "g1");
-    const [url, opts] = fetchMock.mock.calls[0];
+    const [url, opts] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(String(url)).toContain("/games/g1");
     expect(opts.method).toBe("DELETE");
   });
