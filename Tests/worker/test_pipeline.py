@@ -37,3 +37,13 @@ def test_run_pipeline_reports_progress(synthetic_video, mock_detection, tmp_path
     assert all(0.0 <= f <= 1.0 for f in calls)
     assert calls == sorted(calls)          # monotonically non-decreasing
     assert calls[-1] >= 0.8                # reaches (near) completion
+
+
+def test_extract_frame_writes_readable_jpeg(synthetic_video, tmp_path):
+    import cv2
+    from Backend.worker.pipeline import extract_frame
+    out = tmp_path / "thumb.jpg"
+    assert extract_frame(synthetic_video, str(out)) is True
+    assert out.exists() and out.stat().st_size > 0
+    cap = cv2.VideoCapture(str(out)); ok, _ = cap.read(); cap.release()
+    assert ok
