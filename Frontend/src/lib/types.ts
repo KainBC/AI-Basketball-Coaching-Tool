@@ -19,6 +19,7 @@ export interface Game {
   status: "uploading" | "processing" | "ready" | "failed";
   source_video_key: string | null;
   output_video_key: string | null;
+  thumbnail_url: string | null;
   duration_seconds: number | null;
   progress: number | null;
   error_message: string | null;
