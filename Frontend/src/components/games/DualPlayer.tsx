@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import ReactPlayer from "react-player";
 import { usePlayerStore } from "@/store/player";
 import ClipBar from "./ClipBar";
@@ -24,6 +24,7 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
   const sourceRef = useRef<ReactPlayer>(null);
   const courtRef = useRef<ReactPlayer>(null);
   const isSeeking = useRef(false);
+  const [duration, setDuration] = useState(0);
 
   // The source (camera) player is the single master: it drives currentTime and
   // continuously re-syncs the court player. Two independent <video> elements
@@ -57,7 +58,7 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="relative aspect-video bg-black rounded-xl overflow-hidden border border-border">
-          <ReactPlayer ref={sourceRef} url={sourceUrl} data-testid="camera-player" onProgress={onSourceProgress} {...sharedProps} />
+          <ReactPlayer ref={sourceRef} url={sourceUrl} data-testid="camera-player" onProgress={onSourceProgress} onDuration={setDuration} {...sharedProps} />
           <div className="absolute top-2 left-2 text-xs bg-black/60 text-text px-2 py-0.5 rounded">Camera</div>
         </div>
         <div className="relative aspect-video bg-black rounded-xl overflow-hidden border border-border">
@@ -84,7 +85,7 @@ export default function DualPlayer({ sourceUrl, outputUrl, gameId }: Props) {
           <span className="text-[10px]">Prev</span>
         </button>
         <div className="flex-1">
-          <ClipBar currentTime={currentTime} onSeek={handleSeek} gameId={gameId} sourceRef={sourceRef} courtRef={courtRef} />
+          <ClipBar currentTime={currentTime} onSeek={handleSeek} gameId={gameId} sourceRef={sourceRef} courtRef={courtRef} duration={duration} />
         </div>
         <button
           onClick={() => handleSeek(currentTime + 10)}

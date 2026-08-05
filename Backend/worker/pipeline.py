@@ -170,3 +170,20 @@ def run_pipeline(
 
     cap.release()
     writer.release()
+
+
+def extract_frame(video_path: str, out_path: str, at_seconds: float = 1.0) -> bool:
+    """Write a single JPEG frame (~at_seconds in) from video_path. Returns success."""
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        return False
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(fps * at_seconds))
+    ok, frame = cap.read()
+    if not ok:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        return False
+    return bool(cv2.imwrite(out_path, frame))

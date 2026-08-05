@@ -14,11 +14,10 @@ interface Props {
   gameId: string;
   sourceRef: PlayerRef;
   courtRef: PlayerRef;
+  duration?: number;
 }
 
-const DURATION = 600; // fallback duration in seconds
-
-export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
+export default function ClipBar({ currentTime, onSeek, gameId, duration }: Props) {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
   const [clipStart, setClipStart] = useState<number | null>(null);
@@ -26,6 +25,7 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
   const [saving, setSaving] = useState(false);
 
   const isClipping = clipStart !== null;
+  const effective = duration && duration > 0 ? duration : 600;
 
   async function saveClip() {
     if (clipStart === null || clipTitle.trim() === "") return;
@@ -50,8 +50,8 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
           <div
             className="absolute top-1/2 -translate-y-1/2 h-2 bg-accent/40 rounded"
             style={{
-              left: `${(clipStart / DURATION) * 100}%`,
-              width: `${((currentTime - clipStart) / DURATION) * 100}%`,
+              left: `${(clipStart / effective) * 100}%`,
+              width: `${((currentTime - clipStart) / effective) * 100}%`,
             }}
           />
         )}
@@ -59,7 +59,7 @@ export default function ClipBar({ currentTime, onSeek, gameId }: Props) {
           type="range"
           role="slider"
           min={0}
-          max={DURATION}
+          max={effective}
           step={0.25}
           value={currentTime}
           onChange={(e) => onSeek(Number(e.target.value))}

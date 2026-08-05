@@ -31,3 +31,12 @@ def generate_presigned_upload_url(filename: str) -> tuple[str, str]:
 def delete_from_r2(key: str) -> None:
     """Delete an object from R2. Raises on failure (callers may treat as best-effort)."""
     _client().delete_object(Bucket=os.environ["R2_BUCKET_NAME"], Key=key)
+
+
+def generate_presigned_get_url(key: str, expires: int = 3600) -> str:
+    """Return a presigned GET URL for an R2 object."""
+    return _client().generate_presigned_url(
+        "get_object",
+        Params={"Bucket": os.environ["R2_BUCKET_NAME"], "Key": key},
+        ExpiresIn=expires,
+    )

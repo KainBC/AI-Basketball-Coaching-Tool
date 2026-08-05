@@ -5,7 +5,7 @@ import tempfile
 
 from Backend.worker.celery_app import celery_app
 from Backend.worker.r2_transfer import download_from_r2, upload_to_r2
-from Backend.worker.pipeline import run_pipeline
+from Backend.worker.pipeline import run_pipeline, extract_frame
 from Backend.api.database import SessionLocal
 from Backend.api.models import Game, GameStatus
 
@@ -21,6 +21,7 @@ def process_game(game_id: str) -> None:
     db = SessionLocal()
     input_path: str | None = None
     output_path: str | None = None
+    thumbnail_path: str | None = None
 
     try:
         game = db.query(Game).filter(Game.id == game_id).first()
@@ -37,6 +38,17 @@ def process_game(game_id: str) -> None:
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
             input_path = f.name
         download_from_r2(game.source_video_key, input_path)
+
+        # Best-effort thumbnail from a source frame (never fails the job)
+        thumbnail_key: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tf:
+                thumbnail_path = tf.name
+            if extract_frame(input_path, thumbnail_path):
+                thumbnail_key = f"thumbnails/{game_id}.jpg"
+                upload_to_r2(thumbnail_path, thumbnail_key)
+        except Exception:
+            thumbnail_key = None
 
         # Process (report progress into the DB, throttled to >= 1% steps)
         with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
@@ -62,6 +74,8 @@ def process_game(game_id: str) -> None:
         # Mark ready
         game = db.query(Game).filter(Game.id == game_id).first()
         game.output_video_key = output_key
+        if thumbnail_key:
+            game.thumbnail_key = thumbnail_key
         game.progress = 1.0
         game.status = GameStatus.ready
         db.commit()
@@ -76,7 +90,7 @@ def process_game(game_id: str) -> None:
 
     finally:
         db.close()
-        for path in filter(None, [input_path, output_path]):
+        for path in filter(None, [input_path, output_path, thumbnail_path]):
             try:
                 os.unlink(path)
             except OSError:

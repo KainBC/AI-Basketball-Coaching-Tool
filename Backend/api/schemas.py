@@ -54,6 +54,7 @@ class GameOut(BaseModel):
     status: str
     source_video_key: Optional[str] = None
     output_video_key: Optional[str] = None
+    thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = None
     progress: Optional[float] = None
     error_message: Optional[str] = None

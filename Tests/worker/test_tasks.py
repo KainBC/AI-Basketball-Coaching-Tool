@@ -150,3 +150,50 @@ def test_process_game_sets_progress_to_one(game, synthetic_video, mock_detection
     updated = db.query(Game).filter(Game.id == game.id).first()
     db.close()
     assert updated.progress == 1.0
+
+
+def test_process_game_sets_thumbnail_key(game, synthetic_video, mock_detection):
+    import shutil
+    keys: list[str] = []
+
+    def fake_download(key, dest):
+        shutil.copy(synthetic_video, dest)
+
+    def fake_upload(src, key):
+        keys.append(key)
+
+    with (
+        patch("Backend.worker.tasks.download_from_r2", side_effect=fake_download),
+        patch("Backend.worker.tasks.upload_to_r2", side_effect=fake_upload),
+        patch("Backend.worker.tasks.SessionLocal", return_value=TestSession()),
+    ):
+        from Backend.worker.tasks import process_game
+        process_game(game.id)
+
+    db = TestSession()
+    updated = db.query(Game).filter(Game.id == game.id).first()
+    db.close()
+    assert updated.thumbnail_key == f"thumbnails/{game.id}.jpg"
+    assert f"thumbnails/{game.id}.jpg" in keys
+
+
+def test_process_game_ready_even_if_thumbnail_fails(game, synthetic_video, mock_detection):
+    import shutil
+
+    def fake_download(key, dest):
+        shutil.copy(synthetic_video, dest)
+
+    with (
+        patch("Backend.worker.tasks.download_from_r2", side_effect=fake_download),
+        patch("Backend.worker.tasks.upload_to_r2"),
+        patch("Backend.worker.tasks.SessionLocal", return_value=TestSession()),
+        patch("Backend.worker.tasks.extract_frame", return_value=False),
+    ):
+        from Backend.worker.tasks import process_game
+        process_game(game.id)
+
+    db = TestSession()
+    updated = db.query(Game).filter(Game.id == game.id).first()
+    db.close()
+    assert updated.status == GameStatus.ready
+    assert updated.thumbnail_key is None

@@ -10,6 +10,7 @@ const baseGame: Game = {
   status: "ready",
   source_video_key: "uploads/raw/g.mov",
   output_video_key: "outputs/g1/animation.mp4",
+  thumbnail_url: null,
   duration_seconds: 720,
   progress: null,
   error_message: null,
@@ -36,5 +37,16 @@ describe("GameCard", () => {
   it("shows processing status pill for processing game", () => {
     render(<GameCard game={{ ...baseGame, status: "processing" }} />);
     expect(screen.getByText("processing")).toBeInTheDocument();
+  });
+
+  it("renders the thumbnail image when present", () => {
+    render(<GameCard game={{ ...baseGame, thumbnail_url: "https://signed/thumb.jpg" }} />);
+    const img = screen.getByRole("img");
+    expect(img).toHaveAttribute("src", "https://signed/thumb.jpg");
+  });
+
+  it("renders no image when there is no thumbnail", () => {
+    render(<GameCard game={{ ...baseGame, thumbnail_url: null }} />);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });

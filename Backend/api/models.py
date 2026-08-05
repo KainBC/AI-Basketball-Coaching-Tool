@@ -58,6 +58,7 @@ class Game(Base):
     status = Column(Enum(GameStatus), nullable=False, default=GameStatus.uploading)
     source_video_key = Column(String, nullable=True)
     output_video_key = Column(String, nullable=True)
+    thumbnail_key = Column(String, nullable=True)
     duration_seconds = Column(Float, nullable=True)
     progress = Column(Float, nullable=True)
     error_message = Column(Text, nullable=True)

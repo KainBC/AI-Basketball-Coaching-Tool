@@ -12,7 +12,7 @@ from Backend.api.database import get_db
 from Backend.api.deps import get_current_team_member, require_admin
 from Backend.api.models import Game, GameStatus, TeamMember
 from Backend.api.schemas import GameCreate, GameOut, UploadUrlOut
-from Backend.api.r2 import generate_presigned_upload_url, delete_from_r2
+from Backend.api.r2 import generate_presigned_upload_url, generate_presigned_get_url, delete_from_r2
 from Backend.worker.tasks import process_game
 
 def _r2_client():
@@ -28,6 +28,13 @@ def _r2_client():
 
 
 router = APIRouter(prefix="/games", tags=["games"])
+
+
+def _with_thumbnail_url(game: Game) -> Game:
+    game.thumbnail_url = (
+        generate_presigned_get_url(game.thumbnail_key) if game.thumbnail_key else None
+    )
+    return game
 
 
 class UploadUrlRequest(BaseModel):
@@ -68,12 +75,13 @@ def list_games(
     member: TeamMember = Depends(get_current_team_member),
     db: Session = Depends(get_db),
 ):
-    return (
+    games = (
         db.query(Game)
         .filter(Game.team_id == member.team_id)
         .order_by(Game.created_at.desc())
         .all()
     )
+    return [_with_thumbnail_url(g) for g in games]
 
 
 @router.get("/{game_id}", response_model=GameOut)
@@ -88,7 +96,7 @@ def get_game(
             status_code=403,
             detail={"error": "Game not found", "code": "GAME_NOT_FOUND"},
         )
-    return game
+    return _with_thumbnail_url(game)
 
 
 @router.delete("/{game_id}", status_code=204)
