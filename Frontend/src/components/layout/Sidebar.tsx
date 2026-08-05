@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
@@ -46,9 +46,6 @@ export default function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="px-2 pt-4 border-t border-border">
-        <UserButton afterSignOutUrl="/" />
-      </div>
     </aside>
   );
 }
