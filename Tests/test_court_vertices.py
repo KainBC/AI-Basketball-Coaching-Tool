@@ -30,7 +30,7 @@ def test_vertices_to_court_vertices_out_of_bounds():
 class _FakeKeyPoints:
     def __init__(self, xy, confidence):
         self.xy = xy
-        self.confidence = confidence
+        self.keypoint_confidence = confidence
 
 
 def test_detect_court_vertices_parses(monkeypatch):

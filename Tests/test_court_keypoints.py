@@ -48,7 +48,7 @@ import Backend.src.court_keypoints as ck
 class _FakeKeyPoints:
     def __init__(self, xy, confidence):
         self.xy = xy
-        self.confidence = confidence
+        self.keypoint_confidence = confidence
 
 
 def test_detect_court_keypoints_parses(monkeypatch):
