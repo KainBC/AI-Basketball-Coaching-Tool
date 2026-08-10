@@ -89,7 +89,7 @@ export default function UploadPage() {
         {error && <p className="text-sm text-red-300">{error}</p>}
         <button
           type="submit"
-          disabled={stage === "uploading" || stage === "creating"}
+          disabled={!file || !title.trim() || stage === "uploading" || stage === "creating"}
           className="w-full bg-accent text-bg py-2 rounded-lg font-medium hover:bg-accent-hover transition disabled:opacity-50"
         >
           {stage === "uploading" ? `Uploading ${progress}%…` : stage === "creating" ? "Starting…" : "Upload & Process"}

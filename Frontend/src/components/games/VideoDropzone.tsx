@@ -35,7 +35,10 @@ export default function VideoDropzone({ onValidFile, onError, fileName, disabled
       <div
         data-testid="dropzone"
         data-drag-active={dragActive}
+        role="button"
+        tabIndex={disabled ? -1 : 0}
         onClick={() => { if (!disabled) inputRef.current?.click(); }}
+        onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); inputRef.current?.click(); } }}
         onDragEnter={(e) => { e.preventDefault(); if (!disabled) setDragActive(true); }}
         onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragActive(true); }}
         onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }}
@@ -62,7 +65,7 @@ export default function VideoDropzone({ onValidFile, onError, fileName, disabled
         type="file"
         accept="video/*,.mov"
         className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }}
       />
     </div>
   );
