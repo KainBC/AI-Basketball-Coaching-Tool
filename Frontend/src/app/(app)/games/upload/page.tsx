@@ -1,14 +1,14 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { getUploadUrl, createGame } from "@/lib/api";
 import PageHeader from "@/components/layout/PageHeader";
+import VideoDropzone from "@/components/games/VideoDropzone";
 
 export default function UploadPage() {
   const { getToken } = useAuth();
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [progress, setProgress] = useState(0);
@@ -67,14 +67,12 @@ export default function UploadPage() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-muted mb-1">Video file (.mov or .mp4)</label>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="video/*,.mov"
-            className="block w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-surface-2 file:text-accent hover:file:bg-surface-2/70"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            required
+          <label className="block text-sm font-medium text-muted mb-1">Video (25 seconds max)</label>
+          <VideoDropzone
+            fileName={file?.name ?? null}
+            disabled={stage === "uploading" || stage === "creating"}
+            onValidFile={(f) => { setFile(f); setError(null); }}
+            onError={(msg) => { setFile(null); setError(msg || null); }}
           />
         </div>
         {stage === "uploading" && (
