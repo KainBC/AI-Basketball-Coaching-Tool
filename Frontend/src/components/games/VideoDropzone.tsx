@@ -49,11 +49,24 @@ export default function VideoDropzone({ onValidFile, onError, fileName, disabled
           const f = e.dataTransfer.files?.[0];
           if (f) handleFile(f);
         }}
-        className={`aspect-square w-full max-w-xs mx-auto flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+        className={`aspect-video w-full flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
           dragActive ? "border-accent bg-surface-2" : "border-border bg-surface hover:bg-surface-2/50"
         } ${disabled ? "opacity-50 pointer-events-none" : ""}`}
       >
-        <span className="text-3xl">🎬</span>
+        <svg
+          className="w-9 h-9 text-muted"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 7.5 12 3m0 0L7.5 7.5M12 3v13.5"
+          />
+        </svg>
         {fileName ? (
           <span className="text-sm text-text px-3 text-center break-all">{fileName}</span>
         ) : (
