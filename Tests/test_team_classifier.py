@@ -75,14 +75,61 @@ def test_similar_colours_get_same_team():
     assert clf.get_team(0) != clf.get_team(2)   # red vs blue → different teams
 
 
-def test_observe_noop_for_seen_id():
+def test_colour_keeps_refining_after_first_observations():
+    # A track's colour must NOT freeze after its first few crops. In production
+    # those are consecutive frames milliseconds apart — near-identical images,
+    # often mid-occlusion — so an early lock cements a bad colour for the whole
+    # video. Sustained evidence has to win.
     clf = TeamClassifier()
-    # First _OBSERVATIONS_NEEDED calls are red → colour locked in as red
-    _observe_n(clf, 0, RED)
-    # Further calls with BLUE are ignored — ID 0 is already finalised
-    clf.observe(0, BLUE, _det(tracker_id=0))
-    _observe_n(clf, 1, BLUE)
-    assert clf.get_team(0) != clf.get_team(1)
+    _observe_n(clf, 0, RED)                       # first crops say red
+    for _ in range(30):                           # sustained evidence says blue
+        clf.observe(0, BLUE, _det(tracker_id=0))
+    _observe_n(clf, 1, BLUE, n=33)
+    _observe_n(clf, 2, RED, n=33)
+
+    assert clf.get_team(0) == clf.get_team(1)     # track 0 moved to the blues
+    assert clf.get_team(0) != clf.get_team(2)
+
+
+def _bbox_frame(jersey_bgr, background_bgr, size=200):
+    """A 60x160 player bbox at (50,20): jersey band on a background-filled box.
+
+    Mirrors a loose detection box in real footage — the jersey occupies only a
+    band across the torso, and everything around it is court floor or wall.
+    """
+    frame = np.zeros((size, size, 3), dtype=np.uint8)
+    frame[:] = background_bgr
+    x1, y1, w, h = 50, 20, 60, 160
+    frame[int(y1 + h * 0.15):int(y1 + h * 0.45),
+          int(x1 + w * 0.25):int(x1 + w * 0.75)] = jersey_bgr
+    return frame, _det(x1=x1, y1=y1, x2=x1 + w, y2=y1 + h)
+
+
+def test_jersey_colour_decides_team_not_background():
+    # The classifier must key on the jersey, not on how bright the court behind
+    # the player happens to be. Two white-jersey players on very different
+    # backgrounds belong on the same team as each other, not with a navy player
+    # who shares their background.
+    WHITE_JERSEY = (238, 238, 238)
+    NAVY_JERSEY  = (70, 40, 25)
+    BRIGHT_BG    = (150, 195, 235)   # sunlit hardwood
+    DARK_BG      = (55, 70, 90)      # shadowed wall
+
+    clf = TeamClassifier()
+    for tid, (jersey, bg) in enumerate([
+        (WHITE_JERSEY, BRIGHT_BG),   # 0
+        (WHITE_JERSEY, DARK_BG),     # 1
+        (NAVY_JERSEY,  BRIGHT_BG),   # 2
+        (NAVY_JERSEY,  DARK_BG),     # 3
+    ]):
+        frame, det = _bbox_frame(jersey, bg)
+        det = _det(x1=det.x1, y1=det.y1, x2=det.x2, y2=det.y2, tracker_id=tid)
+        for _ in range(_OBSERVATIONS_NEEDED):
+            clf.observe(tid, frame, det)
+
+    assert clf.get_team(0) == clf.get_team(1), "white jerseys split by background"
+    assert clf.get_team(2) == clf.get_team(3), "navy jerseys split by background"
+    assert clf.get_team(0) != clf.get_team(2), "white and navy landed on one team"
 
 
 def test_degenerate_crop_skips_silently():
