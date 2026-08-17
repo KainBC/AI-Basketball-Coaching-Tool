@@ -29,12 +29,12 @@ only the court panel.
 ## Key decisions (from brainstorming)
 
 - **Rotate the court to landscape.** The court canvas is portrait
-  (`_CW`×`_CH` = 440×772, baskets top/bottom). Rotated 90° clockwise it is
-  **772×440** (aspect 1.755), which fills the player's `aspect-video` pane
+  (`_CW`×`_CH` = 440×792, baskets top/bottom). Rotated 90° clockwise it is
+  **792×440** (aspect 1.80), which fills the player's `aspect-video` pane
   (1.778) with a hairline letterbox and matches how coaching top-downs are
   drawn. Rotation direction is arbitrary — which basket lands on which side
   already depends on the camera end.
-- **No upscaling.** Write at the native rotated canvas size (772×440) rather
+- **No upscaling.** Write at the native rotated canvas size (792×440) rather
   than scaling to source height; upscaling a 440px-wide canvas only adds blur.
   Both dimensions are even, which `avc1` requires.
 - **Existing games are left alone.** Their stored output is the old composite.
@@ -59,7 +59,7 @@ out_w   = fw + panel_w      # delete
 
 writer = cv2.VideoWriter(
     output_path, cv2.VideoWriter_fourcc(*"avc1"), fps, (_CH, _CW),
-)   # rotated court: 772 wide x 440 tall
+)   # rotated court: 792 wide x 440 tall
 ```
 
 Both `fw` and `fh` become unused once `scale`/`panel_w`/`out_w` and the
@@ -69,9 +69,13 @@ Both `fw` and `fh` become unused once `scale`/`panel_w`/`out_w` and the
 Per-frame write — replace the composite write:
 
 ```python
-court_panel = _draw_court(world_pts, estimator.H_age)
-writer.write(cv2.rotate(court_panel, cv2.ROTATE_90_CLOCKWISE))
+writer.write(_draw_court(world_pts, estimator.H_age))
 ```
+
+`_draw_court` owns the rotation: it plots positions on the portrait canvas,
+rotates to landscape, and *then* stamps the `H_age` label. Rotating in the
+caller instead would leave the label running sideways up the edge, since it is
+baked into the canvas before rotation.
 
 Delete the `_annotate()` function and its call site.
 
@@ -85,7 +89,7 @@ longer a "side-by-side" one.
 ### Frontend
 
 **No changes.** `DualPlayer.tsx` already renders raw left / output right with
-the "Camera" and "Top-Down" labels, and its `aspect-video` pane fits 772×440.
+the "Camera" and "Top-Down" labels, and its `aspect-video` pane fits 792×440.
 
 ## Testing
 
@@ -95,7 +99,7 @@ would pass with the composite still glued on. Add to
 `synthetic_video` + `mock_detection` fixtures):
 
 - Read the written video's frame size via
-  `cap.get(cv2.CAP_PROP_FRAME_WIDTH/HEIGHT)` and assert **772×440**.
+  `cap.get(cv2.CAP_PROP_FRAME_WIDTH/HEIGHT)` and assert **792×440**.
 - Assert the width is **not** `synthetic_video`'s width + a panel — i.e. the
   frame width is independent of the source frame width, which is what pins
   "no camera panel is attached".
@@ -118,7 +122,7 @@ must still pass unchanged.
   quality; after this change nothing renders boxes. `Tests/test_detection.py`
   still writes an annotated smoke-test video, so the capability is not lost
   from the repo, just from the product output.
-- **Court size is fixed at 772×440** regardless of source resolution. On a
+- **Court size is fixed at 792×440** regardless of source resolution. On a
   1080p source the right pane is lower-resolution than the left. Acceptable —
   the court is flat vector-style graphics, and raising `_SCALE` later would
   increase it without changing this design.

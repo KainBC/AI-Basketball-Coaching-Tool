@@ -15,7 +15,7 @@ from Backend.src.keypoint_homography import KeypointHomographyEstimator
 _SCALE = 8
 _PAD   = 20
 _CW    = int(COURT_WIDTH_FT  * _SCALE) + 2 * _PAD   # 440 px
-_CH    = int(COURT_LENGTH_FT * _SCALE) + 2 * _PAD   # 772 px
+_CH    = int(COURT_LENGTH_FT * _SCALE) + 2 * _PAD   # 792 px
 
 _TEAM_BGR   = {0: (255, 121, 41), 1: (54, 67, 244)}
 _UNKNOWN    = (128, 128, 128)
@@ -59,6 +59,12 @@ _BLANK_COURT = _blank_court()
 
 
 def _draw_court(positions: list[tuple[float, float, int | None]], h_age: int) -> np.ndarray:
+    """Render one landscape (_CH x _CW) court frame of the top-down animation.
+
+    Player positions are plotted in court feet on the portrait canvas, which is
+    then rotated to landscape — baskets left/right — to fill the player's 16:9
+    pane. The H_age overlay is stamped after the rotation so it reads across.
+    """
     canvas = _BLANK_COURT.copy()
     for x_ft, y_ft, team in positions:
         x_ft = max(0.0, min(float(x_ft), COURT_WIDTH_FT))
@@ -66,22 +72,10 @@ def _draw_court(positions: list[tuple[float, float, int | None]], h_age: int) ->
         color = _TEAM_BGR.get(team, _UNKNOWN) if team is not None else _UNKNOWN
         cv2.circle(canvas, _px(x_ft, y_ft), 7, color, -1)
         cv2.circle(canvas, _px(x_ft, y_ft), 7, (0, 0, 0), 1)
+    canvas = cv2.rotate(canvas, cv2.ROTATE_90_CLOCKWISE)
     label = f"H_age={h_age}" if h_age > 0 else "H: live"
-    cv2.putText(canvas, label, (_PAD, _CH - _PAD), _FONT, 0.55, _LINE_CLR, 1)
+    cv2.putText(canvas, label, (_PAD, _CW - 6), _FONT, 0.55, _LINE_CLR, 1)
     return canvas
-
-
-def _annotate(frame: np.ndarray, tracked, team_of: dict) -> np.ndarray:
-    out = frame.copy()
-    for td in tracked:
-        color = _TEAM_BGR.get(team_of.get(td.tracker_id), _UNKNOWN)
-        x1, y1, x2, y2 = int(td.x1), int(td.y1), int(td.x2), int(td.y2)
-        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
-        label = f"#{td.tracker_id}"
-        (tw, th), _ = cv2.getTextSize(label, _FONT, 0.55, 2)
-        cv2.rectangle(out, (x1, y1 - th - 6), (x1 + tw + 4, y1), color, -1)
-        cv2.putText(out, label, (x1 + 2, y1 - 4), _FONT, 0.55, (0, 0, 0), 2)
-    return out
 
 
 def run_pipeline(
@@ -89,7 +83,10 @@ def run_pipeline(
     output_path: str,
     progress_callback: "Callable[[float], None] | None" = None,
 ) -> None:
-    """Process a basketball game video and write the top-down side-by-side animation.
+    """Process a basketball game video and write the top-down court animation.
+
+    The output is the court panel alone — the raw footage is played alongside it
+    by the frontend, so no camera panel is composited in.
 
     Requires ROBOFLOW_API_KEY in the environment.
     """
@@ -97,19 +94,15 @@ def run_pipeline(
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video: {input_path}")
 
-    fw  = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    fh  = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = cap.get(cv2.CAP_PROP_FPS)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-    scale   = fh / _CH
-    panel_w = int(_CW * scale)
-    out_w   = fw + panel_w
-
     # H.264 (avc1) so the output plays in browser <video> elements.
     # mp4v (MPEG-4 Part 2) is not decodable by Chrome/Safari.
+    # The portrait court canvas is rotated to landscape (_CH x _CW = 792x440) so
+    # it fills the player's 16:9 pane; both dimensions are even, as avc1 needs.
     writer = cv2.VideoWriter(
-        output_path, cv2.VideoWriter_fourcc(*"avc1"), fps, (out_w, fh),
+        output_path, cv2.VideoWriter_fourcc(*"avc1"), fps, (_CH, _CW),
     )
 
     tracker    = PlayerTracker(frame_rate=fps)
@@ -159,10 +152,7 @@ def run_pipeline(
                     if 0 <= wx <= COURT_WIDTH_FT and 0 <= wy <= COURT_LENGTH_FT:
                         world_pts.append((float(wx), float(wy), team_of.get(tid)))
 
-        cam_panel   = _annotate(frame, tracked, team_of)
-        court_panel = _draw_court(world_pts, estimator.H_age)
-        court_panel = cv2.resize(court_panel, (panel_w, fh), interpolation=cv2.INTER_LINEAR)
-        writer.write(np.hstack([cam_panel, court_panel]))
+        writer.write(_draw_court(world_pts, estimator.H_age))
 
         frame_idx += 1
         if progress_callback is not None and total > 0:
